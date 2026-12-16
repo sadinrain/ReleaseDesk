@@ -32,10 +32,15 @@ jobs:
       - name: Run isolated tests
         shell: pwsh
         run: |
-          foreach ($test in '--test-api','--test-portable','--test-locations') {
-            $p = Start-Process -FilePath ./dist/ReleaseDesk.exe -ArgumentList $test -Wait -PassThru -WindowStyle Hidden
-            if ($p.ExitCode -ne 0 -or (Get-Content ./dist/test.txt -First 1) -ne 'OK') {
-              Get-Content ./dist/test.txt
+          Expand-Archive (Get-Item dist/ReleaseDesk-*-win-x64.zip).FullName artifacts/qa
+          $app=(Get-Item artifacts/qa/ReleaseDesk-*-win-x64).FullName
+          foreach ($file in 'COPYING','Source.zip','aria2c.exe') {
+            if (!(Test-Path "$app/Engines/aria2/$file")) { throw "Missing $file" }
+          }
+          foreach ($test in '--test-engines','--test-api','--test-portable','--test-locations') {
+            $p = Start-Process -FilePath "$app/ReleaseDesk.exe" -ArgumentList $test -Wait -PassThru -WindowStyle Hidden
+            if ($p.ExitCode -ne 0 -or (Get-Content "$app/test.txt" -First 1) -ne 'OK') {
+              Get-Content "$app/test.txt"
               throw "Failed $test"
             }
           }
@@ -67,7 +72,7 @@ jobs:
           $tag = $env:RELEASE_TAG
           $version = ([xml](Get-Content src/ReleaseDesk.csproj -Raw)).Project.PropertyGroup.Version
           if ($tag -notmatch '^v\d+\.\d+\.\d+$' -or $tag -cne "v$version") { throw 'Unexpected version' }
-          git diff --exit-code "refs/tags/$tag" HEAD -- src scripts licenses THIRD-PARTY.md 使用说明.txt
+          git diff --exit-code "refs/tags/$tag" HEAD -- src scripts docs/aria2.md licenses THIRD-PARTY.md 使用说明.txt
           if ($LASTEXITCODE -ne 0) { throw 'Release files differ from tagged version' }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

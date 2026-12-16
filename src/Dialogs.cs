@@ -108,10 +108,10 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  var keep=Input(C.Keep+"");var parallel=Input(C.Parallel+"");var limit=Input(C.Limit+"");var retry=Input(C.Retry+"");var timeout=Input(C.Timeout+"");
  var proxy=Input(C.Proxy);var token=new PasswordBox{Margin=new(3),MinHeight=34};var clear=Check("移除已保存的 Token",false);
  var update=Input(C.UpdateRepo);var key=Input(C.PublicKey,4);
- var space=T("",13,Muted);
+ var space=T("",13,Muted);var enginePanel=EngineSettings(out var readEngine);
  Config Read(){
  var c=Clone(C);c.Root=root.Text.Trim();c.Daily=daily.IsChecked==true;c.Startup=startup.IsChecked==true;c.Hidden=hide.IsChecked==true;c.CatchUp=catchup.IsChecked==true;c.Auto=auto.IsChecked==true;c.Notify=notify.IsChecked==true;c.Dark=dark.IsChecked==true;
- c.Times=times.Text.Trim();c.Layout=layout.SelectedIndex;c.Rename=rename.IsChecked==true;c.Keep=int.Parse(keep.Text);c.Parallel=int.Parse(parallel.Text);c.Limit=int.Parse(limit.Text);c.Retry=int.Parse(retry.Text);c.Timeout=int.Parse(timeout.Text);c.Proxy=proxy.Text.Trim();c.UpdateRepo=update.Text.Trim();c.PublicKey=key.Text.Trim();SystemTasks.Check(c);return c;}
+ c.Times=times.Text.Trim();c.Layout=layout.SelectedIndex;c.Rename=rename.IsChecked==true;c.Keep=int.Parse(keep.Text);c.Parallel=int.Parse(parallel.Text);c.Limit=int.Parse(limit.Text);c.Retry=int.Parse(retry.Text);c.Timeout=int.Parse(timeout.Text);c.Proxy=proxy.Text.Trim();c.UpdateRepo=update.Text.Trim();c.PublicKey=key.Text.Trim();readEngine(c);SystemTasks.Check(c);return c;}
  actions.Children.Add(B("导入配置",Import));actions.Children.Add(B("导出配置",()=>{var d=new Microsoft.Win32.SaveFileDialog{FileName="ReleaseDesk.json",Filter="配置|*.json"};if(d.ShowDialog()==true){var c=Read();c.PublicKey=c.UpdateRepo="";File.WriteAllText(d.FileName,Serialize(c));}}));
  actions.Children.Add(B("保存设置",()=>{
  if(!CanEdit())return;var c=Read();Directory.CreateDirectory(c.Base);
@@ -129,6 +129,7 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  Row(Field("目录结构",layout,235),Field("保留版本数 · 0 为全部",keep,170),rename),
  Row(Btn("清理重复文件",()=>LocalTools(true)),Btn("统计目录占用",async()=>{var path=Read().Base;space.Text="正在统计…";space.Text=await Task.Run(()=>Size(new DirectoryInfo(path).EnumerateFiles("*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}).Sum(f=>f.Length)));}),space))));
  body.Children.Add(Box(Stack(T("计划与外观",17,TextColor,true),Field("每日时间  ·  例如 08:00, 18:30",times),Row(daily,catchup,startup,hide),Row(auto,notify,dark),T("关闭窗口会最小化到托盘。退出请使用托盘菜单。",12,Muted))));
+ body.Children.Add(enginePanel);
  body.Children.Add(Box(Stack(T("下载与网络",17,TextColor,true),Row(Field("并发数 1–16",parallel,132),Field("单任务 KB/s · 0 不限",limit,170),Field("重试 0–20",retry,120),Field("超时秒数 5–3600",timeout,158)),
  Field("代理 · 留空跟随系统，direct 直连，或输入 HTTP / HTTPS / SOCKS5 地址",proxy),
  Field("GitHub Token · 仅供 API 查询，留空不修改，使用 Windows 当前用户加密",token),
@@ -143,13 +144,3 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  E.C=c;E.Db.Save("config",c);E.Db.Save("registered",false);Theme();
  }
 }
-
-
-
-
-
-
-
-
-
-

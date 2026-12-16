@@ -11,3 +11,5 @@
 | SQLite | Public Domain | https://sqlite.org/copyright.html |
 
 依赖版本及内容哈希见 src/packages.lock.json。应用运行时由用户选择下载的安装包按各自发布者的条款使用。
+
+独立程序 aria2 1.37.0 依据 GPL-2.0-or-later 分发。详见绿色包 Engines/aria2 下的 COPYING、Source.zip 和构建说明，以及 https://github.com/sadinrain/ReleaseDesk/blob/v1.2.0/docs/aria2.md 。

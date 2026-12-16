@@ -12,6 +12,7 @@ static class SystemTasks {
  public static TimeOnly[] Times(Config c)=>Words(c.Times).Select(x=>TimeOnly.ParseExact(x,"HH:mm",CultureInfo.InvariantCulture)).Distinct().Order().ToArray();
  public static DateTime Next(Config c)=>Times(c).Select(x=>DateTime.Today+x.ToTimeSpan()).Select(d=>d<=DateTime.Now?d.AddDays(1):d).Min();
  public static void Check(Config c){
+ if(c.Connections is <1 or >16||c.Splits is <1 or >64||c.MinSplit is <1 or >1024||c.GlobalLimit<0)throw new Exception("引擎设置范围：连接数 1–16，段数 1–64，最小分段 1–1024 MiB，限速不能为负数");
  if(c.Root==null||c.UpdateRepo==null||c.PublicKey==null||c.Proxy==null||!Path.IsPathFullyQualified(c.Base)||c.Keep<0||c.Parallel is <1 or >16||c.Timeout is <5 or >3600||c.Limit<0||c.Retry is <0 or >20||c.Layout is <0 or >2)throw new Exception("请检查目录及数值范围");
  if(Times(c).Length is 0 or >40)throw new Exception("请设置 1 至 40 个时间，格式为 HH:mm");
  if(c.Proxy!=""&&c.Proxy!="direct"&&(!Uri.TryCreate(c.Proxy,UriKind.Absolute,out var u)||!(u.Scheme is "http" or "https" or "socks5")||u.UserInfo!=""))throw new Exception("请使用无密码代理地址，例如 http://127.0.0.1:7890");
@@ -68,7 +69,7 @@ static class SystemTasks {
 class Program {
  [STAThread] static void Main(string[] args){
  if(args.Length==2&&args[0]=="--apply"){SystemTasks.Apply(int.Parse(args[1]));return;}
- bool preview=args.Contains("--screenshots");bool portable=args.Contains("--test-portable");bool api=args.Contains("--test-api");bool index=args.Contains("--test-index");bool local=args.Contains("--test-locations");bool test=preview||portable||api||index||local||args.Contains("--test");
+ bool engines=args.Contains("--test-engines");bool preview=args.Contains("--screenshots");bool portable=args.Contains("--test-portable");bool api=args.Contains("--test-api");bool index=args.Contains("--test-index");bool local=args.Contains("--test-locations");bool test=engines||preview||portable||api||index||local||args.Contains("--test");
  if(test)Home=Path.Combine(Path.GetTempPath(),"ReleaseDesk-"+Guid.NewGuid());
  try{
  using var mutex=new Mutex(true,SystemTasks.Id,out bool first);
@@ -96,7 +97,7 @@ class Program {
  w.Tick();
  };timer.Start();
  app.Startup+=async(_,_)=>{
- if(test){try{if(preview)w.Screenshots();else if(portable)await w.TestPortable();else if(api)await w.TestApi();else if(index)await w.TestIndex();else if(local)await w.TestLocations();else await w.Test();File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),"OK\n"+Home);}catch(Exception ex){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),ex.ToString());Environment.ExitCode=1;}app.Shutdown();return;}
+ if(test){try{if(engines)await w.TestEngines();else if(preview)w.Screenshots();else if(portable)await w.TestPortable();else if(api)await w.TestApi();else if(index)await w.TestIndex();else if(local)await w.TestLocations();else await w.Test();File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),"OK\n"+Home);}catch(Exception ex){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),ex.ToString());Environment.ExitCode=1;}app.Shutdown();return;}
  if(!scheduled){try{await e.RefreshQuota(automatic:true);w.Tick();}catch(Exception ex){e.Log("API 额度",ex.Message);}} if(scheduled){await w.Scan(true);if(!w.IsVisible){if(e.C.Notify)await Task.Delay(3500);if(!w.IsVisible&&!e.Busy)app.Shutdown();}}
  };
  app.Run();w.Tray.Dispose();e.Db.Dispose();
@@ -112,12 +113,3 @@ class Program {
  else MessageBox.Show(ex.Message,"ReleaseDesk 无法启动");Environment.ExitCode=1;}
  }
 }
-
-
-
-
-
-
-
-
-

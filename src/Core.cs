@@ -118,7 +118,7 @@ partial class Store:IDisposable {
 }
 class Job {
  public Repo R; public Release L; public Pick P;
- public string Status="等待中"; public double Progress; public bool Pause,Done;
+ public string EngineName=""; public string Status="等待中"; public double Progress; public bool Pause,Done;
  public CancellationTokenSource Stop=new();
 }
 partial class Engine {
@@ -146,8 +146,8 @@ partial class Engine {
  }
  public string Target(Repo r,Release l,Pick p){
  string dir=C.PackageDir(r,l.tag_name,p.Platform);
- 
- 
+
+
  string n=Safe(p.File.name);
  if(C.Rename){
  var a=Regex.Match(n,@"arm[-_]?64|aarch64|armeabi-v7a|x86[-_]?64|x64|amd64|x86|universal",RegexOptions.IgnoreCase);
@@ -184,13 +184,13 @@ partial class Engine {
  catch(Exception)when(i<C.Retry&&!j.Stop.IsCancellationRequested){j.Status=$"重试 {i+1}/{C.Retry}";await Task.Delay(1500,j.Stop.Token);}
  }
  }catch(Exception e){j.Status=j.Stop.IsCancellationRequested?"已取消":"失败 · "+e.Message;}
- finally{gate.Release();j.Done=true;Log(j.R.Name,$"{j.L.tag_name} · {j.P.File.name} · {j.Status}",j.L.html_url);Refresh();}
+ finally{gate.Release();j.Done=true;Log(j.R.Name,$"{j.L.tag_name} · {j.EngineName} · {j.P.File.name} · {j.Status}",j.L.html_url);Refresh();}
  }));
  foreach(var g in queue.GroupBy(j=>j.R.Id)){
  bool ok=g.All(j=>j.Status=="下载成功");State[g.Key]=ok?"下载成功":"未全部完成";
  if(ok&&manual==null)await Clean(g.First().R,g.First().L.tag_name,g.Select(j=>j.P.Platform).Distinct());
  }
- }finally{Busy=false;Db.Save("state",State);Refresh();}
+ }finally{try{await CloseAria();}finally{Busy=false;Db.Save("state",State);Refresh();}}
  }
  internal async Task Clean(Repo source,string currentTag,IEnumerable<string> platforms){
  if(C.Keep==0)return; string repo=source.Id;
@@ -207,9 +207,9 @@ partial class Engine {
  }}
  Db.Save("files",Files);
  }
- public async Task StreamFile(Asset a,string tmp,Job j){
+ public async Task StreamFile(Asset a,string tmp,Job j,bool loopbackTest=false){
  var ct=j.Stop.Token;
- if(!Uri.TryCreate(a.browser_download_url,UriKind.Absolute,out var u)||u.Scheme!="https"||u.Host!="github.com")throw new Exception("资源地址无效");
+ if(!Uri.TryCreate(a.browser_download_url,UriKind.Absolute,out var u)||!(u.Scheme=="https"&&u.Host=="github.com"||loopbackTest&&u.IsLoopback&&u.Scheme=="http"))throw new Exception("资源地址无效");
  using var client=Client();
  long pos=File.Exists(tmp)?new FileInfo(tmp).Length:0;
  if(pos>=a.size)pos=0;
@@ -227,9 +227,9 @@ partial class Engine {
  using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromSeconds(C.Timeout));
  int read=await input.ReadAsync(buf,timeout.Token);if(read==0)break;
  pos+=read;if(pos>a.size)throw new Exception("资源大小异常");
- await output.WriteAsync(buf.AsMemory(0,read),ct);
+ await output.WriteAsync(buf.AsMemory(0,read),ct);await Throttle(read,ct);
  double sec=Math.Max(.01,watch.Elapsed.TotalSeconds);
- j.Progress=100d*pos/Math.Max(1,a.size);j.Status=$"{Size(pos)} / {Size(a.size)}    {Size((long)((pos-start)/sec))}/s";
+ j.Progress=100d*pos/Math.Max(1,a.size);j.Status=$"HttpClient · {Size(pos)} / {Size(a.size)}    {Size((long)((pos-start)/sec))}/s";
  if(C.Limit>0){double delay=(pos-start)/(1024d*C.Limit)-sec;if(delay>0)await Task.Delay(TimeSpan.FromSeconds(delay),ct);}
  }}
  if(pos!=a.size)throw new Exception("下载不完整");
@@ -240,7 +240,7 @@ partial class Engine {
  string path=Target(r,l,j.P),dir=Path.GetDirectoryName(path);
  Directory.CreateDirectory(dir);
  string tmp=Path.Combine(dir,".rd-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Key(l,a))))[..24]+".part");
- j.Status="连接中…";await StreamFile(a,tmp,j);
+ j.Status="连接中…";await DownloadPackage(a,tmp,j);
  var hash=await Hash(tmp,ct);ct.ThrowIfCancellationRequested();
  if(await Current(r,l,j.P,hash,ct)){File.Delete(tmp);return;} string dest=path;
  ct.ThrowIfCancellationRequested();
@@ -252,12 +252,3 @@ partial class Engine {
  Files.Add(new(r.Id,j.P.Platform,l.tag_name,Key(l,a),dest,hash));Db.Save("files",Files);
  }
 }
-
-
-
-
-
-
-
-
-

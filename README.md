@@ -7,6 +7,12 @@
 
 ![软件管理界面，使用示例仓库演示](docs/library.png)
 
+## 下载引擎
+
+默认使用独立的 aria2 1.37.0 下载发行附件，支持分段、暂停、断点续传、限速和失败回退。偏好设置中可切换 HttpClient、调整连接数、检查更新、选择外部引擎或恢复内置版本。外部引擎路径仅保存在本机。切换引擎可能需要从头下载未完成的文件，已有下载记录继续用于去重。
+
+请完整解压绿色包。Engines/aria2 包含 GPL 许可、对应源码 Source.zip、依赖源码及构建说明。再分发请保留完整目录。 [许可和构建说明](docs/aria2.md)
+
 ## 开始使用
 
 1. 在 [Releases](https://github.com/sadinrain/ReleaseDesk/releases) 下载名称以 `win-x64.zip` 结尾的文件，解压到有写入权限的固定位置。Windows 10 / 11 x64 无需另装 .NET。
@@ -42,7 +48,7 @@
 从同一版本的 Release 下载 SHA256SUMS.txt，使用 PowerShell 计算 ZIP 哈希并核对。
 
 ```powershell
-Get-FileHash .\ReleaseDesk-1.1.4-win-x64.zip -Algorithm SHA256
+Get-FileHash .\ReleaseDesk-1.2.0-win-x64.zip -Algorithm SHA256
 ```
 
 若已取得可信的本仓库源码，将独立 EXE 和对应的 .sig 一起放在 dist 目录，然后在仓库根目录执行 `./scripts/verify.ps1` 核验签名。
