@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
       - name: Build portable application
         shell: pwsh
         run: ./scripts/package.ps1
@@ -54,7 +54,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
       - name: Build tag with locked dependencies
         run: ./scripts/package.ps1 -Tag $env:GITHUB_REF_NAME
         shell: pwsh
@@ -76,3 +76,4 @@ jobs:
           $files = @("dist/ReleaseDesk-$($tag.Substring(1))-win-x64.zip","dist/ReleaseDesk.exe","dist/ReleaseDesk.exe.sig","dist/SHA256SUMS.txt")
           gh release create $tag @files --verify-tag --draft --title "ReleaseDesk $tag" --generate-notes
           gh release edit $tag --draft=false --latest
+

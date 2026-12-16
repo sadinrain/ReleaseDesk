@@ -49,7 +49,7 @@ Get-FileHash .\ReleaseDesk-1.1.3-win-x64.zip -Algorithm SHA256
 
 ## 开发与发布
 
-在 Windows 上安装 .NET 10 SDK 和 PowerShell 7，然后运行：
+在 Windows 上安装 .NET SDK 10.0.405（见 global.json） 和 PowerShell 7，然后运行：
 
 ```powershell
 ./scripts/package.ps1
@@ -60,4 +60,5 @@ Get-FileHash .\ReleaseDesk-1.1.3-win-x64.zip -Algorithm SHA256
 ## 使用授权
 
 此仓库暂未为 ReleaseDesk 原创代码和资源授予通用开源许可。第三方组件各自的条款见 [THIRD-PARTY.md](THIRD-PARTY.md)。
+
 
