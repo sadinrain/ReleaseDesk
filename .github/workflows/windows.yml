@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing tag to publish from matching main sources"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -43,28 +48,42 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'sadinrain/ReleaseDesk'
+    if: github.repository == 'sadinrain/ReleaseDesk' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
+    concurrency: release-publish
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with:
-          global-json-file: global.json
-      - name: Build tag with locked dependencies
-        run: ./scripts/package.ps1 -Tag $env:GITHUB_REF_NAME
+      - name: Require matching tag and source
         shell: pwsh
+        run: |
+          $tag = $env:RELEASE_TAG
+          $version = ([xml](Get-Content src/ReleaseDesk.csproj -Raw)).Project.PropertyGroup.Version
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$' -or $tag -cne "v$version") { throw 'Unexpected version' }
+          git diff --exit-code "refs/tags/$tag" HEAD -- src scripts licenses THIRD-PARTY.md 使用说明.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Release files differ from tagged version' }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ReleaseDesk-win-x64
+          path: dist
+      - name: Extract tested executable
+        shell: pwsh
+        run: |
+          $folder = "ReleaseDesk-$($env:RELEASE_TAG.Substring(1))-win-x64"
+          Expand-Archive -LiteralPath "dist/$folder.zip" -DestinationPath unpacked
+          Copy-Item -LiteralPath "unpacked/$folder/ReleaseDesk.exe" -Destination dist
       - name: Sign and verify
         shell: pwsh
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: |
-          if (!$env:RELEASE_SIGNING_KEY) { throw 'Missing signing secret' }
-          ./scripts/sign.ps1
+        run: ./scripts/sign.ps1
       - name: Publish verified files
         shell: pwsh
         env:
@@ -72,8 +91,20 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $tag = $env:GITHUB_REF_NAME
+          $tag = $env:RELEASE_TAG
           $files = @("dist/ReleaseDesk-$($tag.Substring(1))-win-x64.zip","dist/ReleaseDesk.exe","dist/ReleaseDesk.exe.sig","dist/SHA256SUMS.txt")
-          gh release create $tag @files --verify-tag --draft --title "ReleaseDesk $tag" --generate-notes
+          $prior = @(gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.tagName -eq $tag })
+          if ($prior.Count -eq 0) {
+            gh release create $tag --verify-tag --draft --title "ReleaseDesk $tag" --generate-notes
+          } elseif (!$prior[0].isDraft) { throw 'Refusing to overwrite a public release' }
+          gh release upload $tag @files --clobber
+          $draft = gh release view $tag --json assets,isDraft | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.assets.Count -ne 4) { throw 'Unexpected draft' }
+          foreach ($file in $files) {
+            $name = Split-Path -Leaf $file
+            $asset = $draft.assets | Where-Object name -eq $name
+            $digest = 'sha256:' + (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($asset.digest -ne $digest) { throw "Hash mismatch: $name" }
+            Write-Host "Verified $name $digest"
+          }
           gh release edit $tag --draft=false --latest
-
