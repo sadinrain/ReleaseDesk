@@ -236,7 +236,7 @@ partial class Desk {
  Verify(Directory.GetFiles(dest).Length==3,"Repeated restore creates no duplicates");
  var again=new Engine();using var check=again.Db;
  Verify(again.Token==token&&again.Files.Count==2&&again.C.Repos.Count==1,"Restart persistence");
- Home=initialHome;Page(3);UpdateLayout();
+ Home=initialHome;TestMigrationWindows(zip,basic,secret,Verify);Page(3);UpdateLayout();
  var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
  bmp.Render(this);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
  using var output=File.Create(Path.Combine(AppContext.BaseDirectory,"portable.png"));encoder.Save(output);
@@ -267,5 +267,56 @@ partial class Desk {
  encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
  using var output=File.Create(Path.Combine(dir,file+".png"));encoder.Save(output);
  }
+ }
+}
+partial class Desk {
+ // Exercise the actual WPF controls. Only the file picker, confirmation and result message are substituted.
+ static IEnumerable<T> MigrationControls<T>(DependencyObject parent) where T:DependencyObject {
+ foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>()){
+ if(child is T found)yield return found;
+ foreach(var nested in MigrationControls<T>(child))yield return nested;
+ }
+ }
+ void TestMigrationWindows(string encrypted,string basic,string pass,Action<bool,string> verify){
+ var export=MigrationWindow(false,Path.Combine(Home,"test-interface.zip"),_=>false,_=>{});
+ export.Show();
+ try{
+ var toggle=MigrationControls<CheckBox>(export).First(x=>x.Content?.ToString()=="加密带走 GitHub Token");
+ toggle.IsChecked=true;
+ verify(MigrationControls<PasswordBox>(export).Count()==2,"Separate creation password and confirmation fields");
+ }finally{export.Close();}
+ var simple=MigrationWindow(true,basic,_=>false,_=>{});
+ simple.Show();
+ try{verify(!MigrationControls<PasswordBox>(simple).Any(),"Plain backup: no password required");}finally{simple.Close();}
+ var confirmations=0;string result=null;Exception failed=null;
+ var w=MigrationWindow(true,encrypted,_=>{confirmations++;return true;},message=>result=message);
+ w.ContentRendered+=async(_,_)=>{
+ try{
+ var controls=MigrationControls<CheckBox>(w).ToList();
+ controls.Single(x=>x.Content.ToString().StartsWith("同步此电脑")).IsChecked=false;
+ var mask=MigrationControls<PasswordBox>(w).Single();
+ var reveal=controls.Single(x=>x.Content.ToString()=="显示密码");
+ var button=MigrationControls<Button>(w).Single(x=>x.Content.ToString()=="确认恢复");
+ async Task Submit(){
+ button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+ for(int i=0;i<600&&!button.IsEnabled;i++)await Task.Delay(50);
+ if(!button.IsEnabled)throw new TimeoutException("Restore button did not complete");
+ }
+ await Submit();
+ verify(confirmations==0&&w.IsVisible,"Empty password blocked");
+ mask.Password="wrong";await Submit();
+ verify(w.IsVisible&&mask.Password.Length==0&&MigrationControls<TextBlock>(w).Any(t=>t.Text.Contains("请重新输入创建备份时")),"Wrong password: feedback and retry");
+ mask.Password=pass;reveal.IsChecked=true;
+ var plain=MigrationControls<TextBox>(w).Single();
+ verify(plain.Text==pass&&mask.Visibility==Visibility.Collapsed,"Reveal");
+ plain.Text=pass+"x";reveal.IsChecked=false;
+ verify(mask.Password==pass+"x"&&plain.Text==""&&plain.Visibility==Visibility.Collapsed,"Hide and clear visible text");
+ mask.Password=pass;
+ await Submit();if(w.IsVisible)throw new Exception("Restore did not close the dialog");
+ }catch(Exception ex){failed=ex;if(w.IsVisible)w.Close();}
+ };
+ w.ShowDialog();
+ if(failed!=null)throw failed;
+ verify(confirmations==2&&result!=null&&E.Files.Count==2&&E.Token.StartsWith("mock-token-"),"Modal restore succeeded, Token and package records restored");
  }
 }

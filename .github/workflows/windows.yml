@@ -95,7 +95,12 @@ jobs:
           $files = @("dist/ReleaseDesk-$($tag.Substring(1))-win-x64.zip","dist/ReleaseDesk.exe","dist/ReleaseDesk.exe.sig","dist/SHA256SUMS.txt")
           $prior = @(gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.tagName -eq $tag })
           if ($prior.Count -eq 0) {
-            gh release create $tag --verify-tag --draft --title "ReleaseDesk $tag" --generate-notes
+            $notes = "docs/$tag.md"
+            if (Test-Path -LiteralPath $notes) {
+              gh release create $tag --verify-tag --draft --title "ReleaseDesk $tag" --notes-file $notes
+            } else {
+              gh release create $tag --verify-tag --draft --title "ReleaseDesk $tag" --generate-notes
+            }
           } elseif (!$prior[0].isDraft) { throw 'Refusing to overwrite a public release' }
           gh release upload $tag @files --clobber
           $draft = gh release view $tag --json assets,isDraft | ConvertFrom-Json
