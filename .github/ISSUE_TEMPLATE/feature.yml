@@ -1,0 +1,16 @@
+name: 功能建议
+description: 描述使用场景和希望改进的操作
+title: "[Feature] "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 当前遇到了什么问题？
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 你期望的操作和结果
+    validations:
+      required: true
