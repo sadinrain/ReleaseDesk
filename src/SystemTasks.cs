@@ -13,7 +13,7 @@ static class SystemTasks {
  public static DateTime Next(Config c)=>Times(c).Select(x=>DateTime.Today+x.ToTimeSpan()).Select(d=>d<=DateTime.Now?d.AddDays(1):d).Min();
  public static void Check(Config c){
  if(c.Connections is <1 or >16||c.Splits is <1 or >64||c.MinSplit is <1 or >1024||c.GlobalLimit<0)throw new Exception("引擎设置范围：连接数 1–16，段数 1–64，最小分段 1–1024 MiB，限速不能为负数");
- if(c.Root==null||c.UpdateRepo==null||c.PublicKey==null||c.Proxy==null||!Path.IsPathFullyQualified(c.Base)||c.Keep<0||c.Parallel is <1 or >16||c.Timeout is <5 or >3600||c.Limit<0||c.Retry is <0 or >20||c.Layout is <0 or >2)throw new Exception("请检查目录及数值范围");
+ if(c.Root==null||c.UpdateRepo==null||c.PublicKey==null||c.Proxy==null||!Path.IsPathFullyQualified(c.Base)||c.Keep<0||c.Parallel is <1 or >16||c.Timeout is <5 or >3600||c.Limit<0||c.Retry is <0 or >20||c.Layout is <0 or >4)throw new Exception("请检查目录及数值范围");
  if(Times(c).Length is 0 or >40)throw new Exception("请设置 1 至 40 个时间，格式为 HH:mm");
  if(c.Proxy!=""&&c.Proxy!="direct"&&(!Uri.TryCreate(c.Proxy,UriKind.Absolute,out var u)||!(u.Scheme is "http" or "https" or "socks5")||u.UserInfo!=""))throw new Exception("请使用无密码代理地址，例如 http://127.0.0.1:7890");
  if(c.UpdateRepo!=""&&!Valid(c.UpdateRepo))throw new Exception("更新仓库格式有误");

@@ -131,7 +131,7 @@ partial class Engine {
  public Dictionary<string,string> State=new();
  public Action Refresh=()=>{};
  public bool Busy;
- public Engine(){InitApi();C=Db.Read("config",new Config());State=Db.Read("state",new Dictionary<string,string>());Files=Db.Read("files",new List<Entry>());Logs=Db.Read("logs",new List<Log>());AdaptOnMove();}
+ public Engine(){InitApi();C=Db.Read("config",new Config{Layout=3});State=Db.Read("state",new Dictionary<string,string>());Files=Db.Read("files",new List<Entry>());Logs=Db.Read("logs",new List<Log>());AdaptOnMove();}
  public string Token {
  get=>TokenUnavailable?"":UnprotectToken(Db.Read("token",""));
  set{Db.Save("token",ProtectToken(value));InitApi();}

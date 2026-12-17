@@ -41,7 +41,18 @@ partial class Desk:Window {
  if(path.StartsWith("https://github.com/",StringComparison.OrdinalIgnoreCase))Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
  else if(Directory.Exists(path))Process.Start(new ProcessStartInfo("explorer.exe"){ArgumentList={path}});
  else throw new Exception("目录不存在或链接不可用");}
- void Folder(Repo r=null){string p=r==null?C.Base:C.Location(r);Directory.CreateDirectory(p);Open(p);}
+ void Folder(Repo r=null){
+ if(r!=null&&C.PlatformFirst(r)){
+ var menu=new ContextMenu();
+ foreach(var platform in new[]{"Android","Windows"}){
+ var dir=C.PackageDir(r,"",platform);
+ var item=new MenuItem{Header=platform+"    "+dir};
+ item.Click+=async(_,_)=>await Guard(()=>{Directory.CreateDirectory(dir);Open(dir);return Task.CompletedTask;});
+ menu.Items.Add(item);
+ }
+ menu.IsOpen=true;return;
+ }
+ string p=r==null?C.Base:C.Location(r);Directory.CreateDirectory(p);Open(p);}
  public Desk(Engine engine){
  E=engine;Title="ReleaseDesk   ·   GitHub 软件管理";Width=1100;Height=760;MinWidth=880;MinHeight=600;WindowStartupLocation=WindowStartupLocation.CenterScreen;
  FontFamily=new FontFamily("Microsoft YaHei UI");FontSize=14;

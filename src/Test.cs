@@ -51,6 +51,8 @@ partial class Desk {
  Expect(Tray.Icon!=null&&Icon!=null&&System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath)!=null,"Window, EXE and tray icons");
  var r=JsonSerializer.Deserialize<Repo>("""{"Name":"Demo","Id":"test/demo"}""");
  C.Repos.Add(r);
+ Expect(C.Layout==3&&C.PackageDir(r,"v2","Android")==Path.Combine(C.Base,"Android","Demo"),"Fresh platform first");
+ C.Layout=1;
  Expect(C.PackageDir(r,"v2","Android")==Path.Combine(C.Base,"Demo","Android"),"1.0 fallback");
  C.Root=Path.Combine(Home,"global");C.Layout=2;
  Expect(C.PackageDir(r,"v1","Windows")==Path.Combine(C.Root,"Demo","v1","Windows"),"Global version folders");
@@ -79,6 +81,7 @@ partial class Desk {
  foreach(Window dialog in Application.Current.Windows.Cast<Window>().ToArray())if(dialog!=this){opened=dialog.Title=="编辑仓库";dialog.Close();}
  }));
  Editor(next);Expect(opened,"Editor opened");
+ await TestLayouts(Expect);
  }
 }
 
@@ -219,7 +222,7 @@ partial class Desk {
  Home=Path.Combine(initialHome,"SecondPC");
  var other=new Engine();using var store=other.Db;other.Token="previous";
  var plan=other.Inspect(zip);var dest=plan.Target.PackageDir(plan.Target.Repos[0],"v1","Android");
- Verify(dest==Path.Combine(Home,"Packages","Demo","Android"),"Restore follows new program root");
+ Verify(dest==Path.Combine(Home,"Packages","Android","Demo"),"Restore follows new program root");
  try{await other.RestoreBundle(plan,"wrong",_=>{},default);throw new Exception("wrong password accepted");}catch(InvalidDataException){}
  Verify(other.Token=="previous"&&!Directory.Exists(dest)&&other.Files.Count==0,"Wrong password leaves data unchanged");
  var damaged=Path.Combine(Home,"damaged.zip");File.Copy(zip,damaged);

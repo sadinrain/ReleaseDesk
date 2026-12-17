@@ -56,7 +56,7 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  bool changed=C.Location(old)!=C.Location(r)||C.PackageDir(old,"v1","Windows")!=C.PackageDir(r,"v1","Windows");
  bool move=false;
  if(changed&&E.Files.Any(f=>C.Owns(old,f))){
- var answer=MessageBox.Show(w,"是否迁移该仓库已下载的安装包？\n\n原目录："+C.Location(old)+"\n新目录："+C.Location(r)+"\n\n选择“否”只更改后续下载位置。已修改的文件会保留。","更改下载位置",MessageBoxButton.YesNoCancel,MessageBoxImage.Question,MessageBoxResult.No);
+ var answer=MessageBox.Show(w,"是否迁移该仓库已下载的安装包？\n\n原目录："+C.PackageDir(old,"版本","Windows")+"\n新目录："+C.PackageDir(r,"版本","Windows")+"\n\n选择“否”只更改后续下载位置。已修改的文件会保留。","更改下载位置",MessageBoxButton.YesNoCancel,MessageBoxImage.Question,MessageBoxResult.No);
  if(answer==MessageBoxResult.Cancel)return;
  move=answer==MessageBoxResult.Yes;
  }
@@ -104,17 +104,21 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  var root=Input(C.Root);root.ToolTip=C.Base;
  var daily=Check("每日定时检查",C.Daily);var startup=Check("登录后启动",C.Startup);var hide=Check("启动到托盘",C.Hidden);var catchup=Check("错过后补执行",C.CatchUp);
  var auto=Check("检查时自动下载",C.Auto);var notify=Check("完成后通知",C.Notify);var dark=Check("深色模式",C.Dark);
- var times=Input(C.Times);var layout=Combo(C.Layout,"软件名","软件名 / 平台","软件名 / 版本 / 平台");var rename=Check("统一重命名",C.Rename);
+ var times=Input(C.Times);var modes=new[]{3,1,4,0,2};var layout=Combo(Array.IndexOf(modes,C.Layout),"平台 / 软件名（推荐）","软件名 / 平台","平台（集中存放）","软件名（旧版）","软件名 / 版本 / 平台（旧版）");var rename=Check("统一重命名",C.Rename);
  var keep=Input(C.Keep+"");var parallel=Input(C.Parallel+"");var limit=Input(C.Limit+"");var retry=Input(C.Retry+"");var timeout=Input(C.Timeout+"");
  var proxy=Input(C.Proxy);var token=new PasswordBox{Margin=new(3),MinHeight=34};var clear=Check("移除已保存的 Token",false);
  var update=Input(C.UpdateRepo);var key=Input(C.PublicKey,4);
  var space=T("",13,Muted);var enginePanel=EngineSettings(out var readEngine);
  Config Read(){
  var c=Clone(C);c.Root=root.Text.Trim();c.Daily=daily.IsChecked==true;c.Startup=startup.IsChecked==true;c.Hidden=hide.IsChecked==true;c.CatchUp=catchup.IsChecked==true;c.Auto=auto.IsChecked==true;c.Notify=notify.IsChecked==true;c.Dark=dark.IsChecked==true;
- c.Times=times.Text.Trim();c.Layout=layout.SelectedIndex;c.Rename=rename.IsChecked==true;c.Keep=int.Parse(keep.Text);c.Parallel=int.Parse(parallel.Text);c.Limit=int.Parse(limit.Text);c.Retry=int.Parse(retry.Text);c.Timeout=int.Parse(timeout.Text);c.Proxy=proxy.Text.Trim();c.UpdateRepo=update.Text.Trim();c.PublicKey=key.Text.Trim();readEngine(c);SystemTasks.Check(c);return c;}
+ c.Times=times.Text.Trim();c.Layout=modes[layout.SelectedIndex];c.Rename=rename.IsChecked==true;c.Keep=int.Parse(keep.Text);c.Parallel=int.Parse(parallel.Text);c.Limit=int.Parse(limit.Text);c.Retry=int.Parse(retry.Text);c.Timeout=int.Parse(timeout.Text);c.Proxy=proxy.Text.Trim();c.UpdateRepo=update.Text.Trim();c.PublicKey=key.Text.Trim();readEngine(c);SystemTasks.Check(c);return c;}
  actions.Children.Add(B("导入配置",Import));actions.Children.Add(B("导出配置",()=>{var d=new Microsoft.Win32.SaveFileDialog{FileName="ReleaseDesk.json",Filter="配置|*.json"};if(d.ShowDialog()==true){var c=Read();c.PublicKey=c.UpdateRepo="";File.WriteAllText(d.FileName,Serialize(c));}}));
- actions.Children.Add(B("保存设置",()=>{
- if(!CanEdit())return;var c=Read();Directory.CreateDirectory(c.Base);
+ actions.Children.Add(Btn("保存设置",async()=>{
+ if(!CanEdit())return;var c=Read();
+ if((C.Layout!=c.Layout||C.Base!=c.Base)&&E.Files.Count>0){
+ if(!await ReviewLayout(c))return;
+ }
+ Directory.CreateDirectory(c.Base);
  if(clear.IsChecked==true)E.Token="";else if(token.Password!="")E.Token=token.Password.Trim();
  E.C=c;E.Db.Save("config",c);E.Db.Save("registered",false);
  try{SystemTasks.Register(c);E.Db.Save("registered",true);MessageBox.Show("设置已保存，系统任务已同步。");}
@@ -126,7 +130,12 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  root.TextChanged+=(_,_)=>PreviewRoot();PreviewRoot();
  body.Children.Add(Box(Stack(T("下载与存储",17,TextColor,true),T("根目录留空时使用程序旁的 Downloads 文件夹。",13,Muted),
  Split(root,B("浏览…",()=>{var d=new Microsoft.Win32.OpenFolderDialog();if(d.ShowDialog()==true)root.Text=d.FolderName;})),Row(B("随程序移动",()=>root.Text=@".\Downloads"),B("系统下载目录",()=>root.Text="%DOWNLOADS%")),resolvedRoot,T(@"支持 .\相对目录、%APPDIR%、%DOWNLOADS%、%USERPROFILE%、%DOCUMENTS% 和 %DESKTOP%。",12,Muted),
- Row(Field("目录结构",layout,235),Field("保留版本数 · 0 为全部",keep,170),rename),
+ T(@"独立目录及明确设置为不分平台的仓库保留原规则。迁移按钮只保存根目录与目录结构。",12,Muted),
+ Row(Btn("预览并迁移安装包",async()=>{
+ if(!CanEdit())return;
+ var target=Clone(C);target.Root=root.Text.Trim();target.Layout=modes[layout.SelectedIndex];SystemTasks.Check(target);
+ await ReviewLayout(target);
+ },true),Field("目录结构",layout,240)),Row(Field("保留版本数 · 0 为全部",keep,170),rename),
  Row(Btn("清理重复文件",()=>LocalTools(true)),Btn("统计目录占用",async()=>{var path=Read().Base;space.Text="正在统计…";space.Text=await Task.Run(()=>Size(new DirectoryInfo(path).EnumerateFiles("*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}).Sum(f=>f.Length)));}),space))));
  body.Children.Add(Box(Stack(T("计划与外观",17,TextColor,true),Field("每日时间  ·  例如 08:00, 18:30",times),Row(daily,catchup,startup,hide),Row(auto,notify,dark),T("关闭窗口会最小化到托盘。退出请使用托盘菜单。",12,Muted))));
  body.Children.Add(enginePanel);

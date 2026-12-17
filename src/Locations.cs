@@ -1,8 +1,13 @@
 partial class Config {
  public string Location(Repo r){
+ if(PlatformFirst(r))return Base;
  if(r.Custom=="")return Path.GetFullPath(Path.Combine(Base,Safe(r.Name)));
  return DevicePaths.Here().Resolve(r.Custom);
- } public string PackageDir(Repo r,string tag,string platform){
+ }
+ public bool PlatformFirst(Repo r)=>r.Custom==""&&Layout>=3&&r.ByPlatform!=false;
+ public string PackageDir(Repo r,string tag,string platform){
+ if(platform is not ("Android" or "Windows"))throw new InvalidDataException("未知平台");
+ if(PlatformFirst(r))return Layout==3?Path.Combine(Base,platform,Safe(r.Name)):Path.Combine(Base,platform);
  var dir=Location(r);
  if(r.Custom==""&&Layout==2)dir=Path.Combine(dir,Safe(tag));
  if(r.ByPlatform??(r.Custom!=""||Layout!=0))dir=Path.Combine(dir,platform);
