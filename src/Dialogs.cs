@@ -69,21 +69,9 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  }
 
  bool checkCustom=r.Custom!=""&&(old==null||old.Custom!=r.Custom||old.ByPlatform!=r.ByPlatform);
+ E.Log(r.Name,old==null?"添加仓库":"编辑仓库","","文件管理",r);
  Save();w.Close();if(now.IsChecked==true)await E.Run(new[]{r},true);if(checkCustom)await CheckCustomCopies(r);
  },true));w.ShowDialog();
- }
- async Task Details(Repo r){
- var l=E.Paused?E.Snapshot(r)?.Value??throw new Exception(E.PauseMessage):await E.Fetch(r);E.Releases[r.Id]=l;
- var names=Match(r,l).Select(p=>p.File.name).ToArray();
- var files=Stack();var checks=new List<(Asset a,CheckBox b)>();
- foreach(var a in l.assets.Where(x=>Regex.IsMatch(x.name,@"\.(apk|exe|msi|msix|msixbundle|zip|7z|appx)$",RegexOptions.IgnoreCase))){
- var b=Check(a.name+"  ·  "+Size(a.size),names.Contains(a.name));checks.Add((a,b));files.Children.Add(b);}
- var list=Stack(Box(Stack(T(r.Name+"    "+l.tag_name,19,TextColor,true),T((E.Paused||E.Cached.Contains(r.Id)?"当前显示发布缓存。":"")+"本次手动下载，可多选。日常检查仍使用仓库规则。",13,Muted),files)),Box(Stack(T("更新说明",17,TextColor,true),T(l.body??"无发布说明",13))));
- var ops=Row();var w=Dialog("版本与文件",list,ops);ops.Children.Add(B("GitHub Release",()=>Open(l.html_url)));
- ops.Children.Add(Btn("重新下载所选",async()=>{
- if(!CanEdit())return;
- var copy=Clone(r);copy.Manual=string.Join(",",checks.Where(x=>x.b.IsChecked==true).Select(x=>x.a.name));
- if(copy.Manual=="")throw new Exception("请勾选安装包");w.Close();Page(1);await E.Run(new[]{copy},true,true,l);},true));w.ShowDialog();
  }
  void Batch(){
  if(!CanEdit())return;
@@ -96,7 +84,7 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  if(c.Repos.Any(x=>x.Id.Equals(id,StringComparison.OrdinalIgnoreCase)))continue;
  var name=id.Split('/').Last();if(c.Repos.Any(x=>x.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))name=id.Replace('/','-');
  c.Repos.Add(new(){Id=id,Name=name});}
- SystemTasks.Check(c);E.C=c;Save();w.Close();},true));w.ShowDialog();
+ SystemTasks.Check(c);E.Log("批量导入",$"已添加 {c.Repos.Count-C.Repos.Count} 个仓库","","文件管理");E.C=c;Save();w.Close();},true));w.ShowDialog();
  }
  void Theme(){
  preferences=null;SyncTheme(C.EffectiveDark);Layout();Page(3);}

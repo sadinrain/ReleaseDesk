@@ -91,7 +91,9 @@ sealed class AriaSession: IAsyncDisposable {
  if(total>0&&total!=file.size)throw new InvalidDataException("aria2 文件大小与发布信息不符");
  if(status=="complete"){done=true;job.Progress=100;return;}
  if(status is "removed" or "error")throw new IOException("aria2 下载失败，错误码 "+(st.TryGetProperty("errorCode",out var err)?err.GetString():"未知"));
- if(job.Pause!=paused){await Call(job.Pause?"pause":"unpause",gid);paused=job.Pause;}
+ bool hold=job.Halted;
+ if(hold!=paused){await Call(hold?"pause":"unpause",gid);paused=hold;}
+ job.Speed=paused?0:Number("downloadSpeed");job.SampleTime=Environment.TickCount64;
  job.Progress=100d*pos/Math.Max(file.size,1);
  job.Status=paused?"aria2 · 已暂停":$"aria2 · {Size(pos)} / {Size(file.size)}    {Size(Number("downloadSpeed"))}/s";
  }

@@ -25,7 +25,7 @@ partial class Desk {
  sealed partial class Prefs {
   readonly Desk d;
   const int EditorWidth=202;
-  static readonly ResourceDictionary Skins=new(){
+  internal static readonly ResourceDictionary Skins=new(){
    Source=new Uri("pack://application:,,,/PreferenceStyles.xaml")
   };
   void Skin(Control control,string template){
@@ -265,6 +265,7 @@ partial class Desk {
  }
  protected override void OnPreviewKeyDown(KeyEventArgs e){
   base.OnPreviewKeyDown(e);
+  if(page!=3&&e.Key==System.Windows.Input.Key.F&&Keyboard.Modifiers==ModifierKeys.Control&&workSearch!=null){workSearch.Focus();workSearch.SelectAll();e.Handled=true;}
   if(page==3&&preferences!=null&&e.Key==System.Windows.Input.Key.F&&Keyboard.Modifiers==ModifierKeys.Control){preferences.FocusSearch();e.Handled=true;}
  }
 }

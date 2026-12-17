@@ -11,7 +11,7 @@ partial class Desk {
  readonly SolidColorBrush Bg=new(),Paper=new(),TextColor=new(),Muted=new(),Blue=new(),Tint=new(),ButtonEdge=new();
  bool appliedDark;
  void Palette(bool dark){
- appliedDark=dark;
+ appliedDark=dark;WorkColors(dark);
  void Set(SolidColorBrush brush,string night,string day)=>brush.Color=((SolidColorBrush)ColorOf(dark?night:day)).Color;
  Set(Bg,"#191C23","#F4F6FA");Set(Paper,"#252935","#FFFFFF");
  Set(TextColor,"#F1F4FA","#19253B");Set(Muted,"#B2BCCD","#566780");

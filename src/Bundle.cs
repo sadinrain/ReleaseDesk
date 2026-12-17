@@ -150,12 +150,10 @@ partial class Engine {
  Db.SnapshotTo(safety);
  data["files"]=restored;data["config"]=target;data["logs"]=doc.Logs;data["state"]=doc.State;data["device"]=DevicePaths.Here();data["registered"]=false;
  Db.Batch(data);committed=true;
- C=target;Files=restored;Logs=doc.Logs;State=doc.State;Jobs.Clear();InitApi();
+ C=target;Files=restored;Logs=doc.Logs;State=doc.State;Jobs.Clear();Completed.Clear();InitApi();
  return $"已恢复 {C.Repos.Count} 个仓库、{Files.Count} 条记录和 {Logs.Count} 条日志。\n新建 {created.Count} 个安装包，复用 {reused} 个，未找到 {missing} 个。"+(missing>0?"请在复制安装包后扫描本地文件。":"")+"\n恢复前数据库已备份到 "+safety;
  }finally{
  if(!committed)foreach(var item in created)try{if(Regular(item.path)&&Paths.Equals(await Hash(item.path),item.hash))File.Delete(item.path);}catch{}
  Busy=false;
  }}
 }
-
-

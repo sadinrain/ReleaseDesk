@@ -33,7 +33,7 @@ partial class Engine {
  next.RemoveAll(x=>x.Repo==match.Repo&&x.Key==match.Key&&!File.Exists(x.Path));
  next.Add(match);StoreIndex(next);return true;
  }
- internal async Task<bool> Current(Repo r,Release l,Pick p,string downloadedHash=null,CancellationToken ct=default,HashSet<string> verified=null){
+ internal async Task<bool> Current(Repo r,Release l,Pick p,string downloadedHash=null,CancellationToken ct=default,HashSet<string> verified=null,bool inspectOnly=false){
  var a=p.File;string key=Key(l,a);
  string expected=downloadedHash;
  if(expected==null){
@@ -41,8 +41,8 @@ partial class Engine {
  else expected=Files.LastOrDefault(x=>Paths.Equals(x.Repo,r.Id)&&x.Key==key)?.Hash;
  }
  var found=await FindVerified(Target(r,l,p),a.size,expected,ct);
- if(found==null)return false;verified?.Add(found);
- if(Bind(new(r.Id,p.Platform,l.tag_name,key,found,expected.ToUpperInvariant())))Log(r.Name,"已识别本地文件 · "+found);
+ if(found==null)return false;if(inspectOnly)return true;verified?.Add(found);
+ if(Bind(new(r.Id,p.Platform,l.tag_name,key,found,expected.ToUpperInvariant())))Log(r.Name,"已识别本地文件 · "+found,"","文件管理",r,"识别已有安装包");
  return true;
  }
  public async Task<string> ScanLocal(Action<string> progress,CancellationToken ct,Func<Repo,Task<Release>> lookup=null,bool offline=false){
@@ -158,5 +158,3 @@ partial class Engine {
  Log("重复文件清理","已移入回收站 · "+pair.Copy+"   保留 · "+pair.Keep);
  }
 }
-
-

@@ -199,7 +199,7 @@ partial class Desk {
  CheckCase(E.Paused&&E.QuotaText.Contains("00:01:30"),"429 retry-after");
  Page(0);Tick();UpdateLayout();
  CheckCase(!footer.Text.Contains("API")&&!footer.Text.Contains("倒计时"),"No quota on sidebar");
- var primary=actions.Children.OfType<Button>().Last();
+ var primary=actions.Children.OfType<Button>().Single(b=>b.Foreground==Brushes.White);
  var entry=Input("unsaved");body.Children.Add(entry);
  foreach(bool dark in new[]{true,false}){
  SyncTheme(dark);UpdateLayout();
@@ -268,33 +268,6 @@ partial class Desk {
  var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
  bmp.Render(this);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
  using var output=File.Create(Path.Combine(AppContext.BaseDirectory,"portable.png"));encoder.Save(output);
- }
-}
-partial class Desk {
- public void Screenshots(){
- E.LocalOnly=true;
- C.Root=@".\Downloads";
- E.Db.Save("registered",true);
- foreach(var (name,id,tag,platform) in new[]{
- ("Aurora Notes","example/aurora-notes","v2.4.1","Android"),
- ("Cloud Reader","example/cloud-reader","v1.8.0","Windows"),
- ("Paper Music","example/paper-music","v3.0.2","Android")}){
- var r=new Repo{Id=id,Name=name};
- C.Repos.Add(r);
- E.State[id]=name=="Cloud Reader"?"有更新":"已是最新";
- E.Releases[id]=new Release(10,name=="Cloud Reader"?"v1.9.0":tag,"","",Array.Empty<Asset>());
- E.Files.Add(new Entry(id,platform,tag,"",Environment.ProcessPath,""));
- E.Log(name,"示例记录 · "+tag+" · 已完成校验");
- }
- var dir=Path.Combine(AppContext.BaseDirectory,"preview");
- Directory.CreateDirectory(dir);
- foreach(var (i,file) in new[]{(0,"library"),(2,"history")}){
- Page(i);UpdateLayout();
- var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
- bmp.Render(this);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
- encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
- using var output=File.Create(Path.Combine(dir,file+".png"));encoder.Save(output);
- }
  }
 }
 partial class Desk {

@@ -55,7 +55,9 @@ record Asset(long id,string name,long size,string updated_at,string digest,strin
 record Release(long id,string tag_name,string body,string html_url,Asset[] assets,bool draft=false);
 record Pick(string Platform,Asset File);
 record Entry(string Repo,string Platform,string Tag,string Key,string Path,string Hash,bool External=false);
-record Log(string Date,string Name,string Message,string Url);
+record Log(string Date,string Name,string Message,string Url,string Category=null,string RepoId=null,
+ string Event=null,string Platform=null,string Tag=null,string AssetName=null,string AssetKey=null,
+ string EngineName=null,string Location=null,long Bytes=0,int Percent=0,bool Error=false);
 static class Util {
  public static string Home=AppContext.BaseDirectory;
  public static string Data=>Path.Combine(Home,"Data");
@@ -116,11 +118,6 @@ partial class Store:IDisposable {
  }
  public void CommitMove(Config cfg,List<Entry> files){using var cmd=db.CreateCommand();cmd.CommandText="insert or replace into kv values ('config',$c),('files',$f)";cmd.Parameters.AddWithValue("$c",Serialize(cfg));cmd.Parameters.AddWithValue("$f",Serialize(files));cmd.ExecuteNonQuery();} public void Dispose()=>db.Dispose();
 }
-class Job {
- public Repo R; public Release L; public Pick P;
- public string EngineName=""; public string Status="等待中"; public double Progress; public bool Pause,Done;
- public CancellationTokenSource Stop=new();
-}
 partial class Engine {
  public Store Db=new();
  public Config C;
@@ -136,8 +133,8 @@ partial class Engine {
  get=>TokenUnavailable?"":UnprotectToken(Db.Read("token",""));
  set{Db.Save("token",ProtectToken(value));InitApi();}
  }
- public void Log(string name,string msg,string url=""){
- Logs.Insert(0,new(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),name,msg,url));if(Logs.Count>1500)Logs.RemoveAt(Logs.Count-1);Db.Save("logs",Logs);
+ public void Log(string name,string msg,string url="",string category=null,Repo repo=null,string title=null,bool error=false){
+  Append(new(Stamp(),name,msg,url,category,repo?.Id,title,Error:error));
  }
  public HttpClient Client(Config cfg=null){
  cfg??=C;var h=new HttpClientHandler();
@@ -159,7 +156,7 @@ partial class Engine {
  public async Task Run(IEnumerable<Repo> list,bool download,bool force=false,Release manual=null,bool fresh=false){
  if(Busy)throw new Exception("当前有任务正在运行");Busy=true;
  try{
- Jobs.RemoveAll(j=>j.Done);
+ ArchiveCompleted();
  var queue=new List<Job>();
  foreach(var r in list.ToArray()){
  try{
@@ -169,27 +166,13 @@ partial class Engine {
  Releases[r.Id]=l;
  var picks=Match(r,l);
  int count=0;
- foreach(var p in picks)if(force||!await Current(r,l,p)){count++;if(download)queue.Add(new(){R=r,L=l,P=p});}
+ foreach(var p in picks)if(force||!await Current(r,l,p)){count++;if(download)queue.Add(new(){R=r,L=l,P=p,Force=force,Automatic=manual==null});}
+ if(count==0)Jobs.RemoveAll(j=>j.Done&&j.R.Id==r.Id);
  State[r.Id]=picks.Count==0?"未匹配安装包":count==0?"已是最新":download?"等待下载":"有更新";
- Log(r.Name,l.tag_name+(manual==null&&Cached.Contains(r.Id)?" · 10 分钟缓存":"")+" · "+State[r.Id]+(picks.Count==0?"，请检查平台、规则或手动选择":""),l.html_url);
- }catch(Exception ex){State[r.Id]=Failure(ex);Log(r.Name,Failure(ex)+" · "+ex.Message);}
+ Log(r.Name,l.tag_name+(manual==null&&Cached.Contains(r.Id)?" · 10 分钟缓存":"")+" · "+State[r.Id]+(picks.Count==0?"，请检查平台、规则或手动选择":""),l.html_url,"版本检查",r,State[r.Id],picks.Count==0);
+ }catch(Exception ex){State[r.Id]=Failure(ex);Log(r.Name,Failure(ex)+" · "+ex.Message,"","版本检查",r,Failure(ex),true);}
  }
- Jobs.AddRange(queue);Refresh();
- using var gate=new SemaphoreSlim(C.Parallel);
- await Task.WhenAll(queue.Select(async j=>{
- await gate.WaitAsync();
- try{
- for(int i=0;;i++){
- try{await Transfer(j);j.Status="下载成功";break;}
- catch(Exception)when(i<C.Retry&&!j.Stop.IsCancellationRequested){j.Status=$"重试 {i+1}/{C.Retry}";await Task.Delay(1500,j.Stop.Token);}
- }
- }catch(Exception e){j.Status=j.Stop.IsCancellationRequested?"已取消":"失败 · "+e.Message;}
- finally{gate.Release();j.Done=true;Log(j.R.Name,$"{j.L.tag_name} · {j.EngineName} · {j.P.File.name} · {j.Status}",j.L.html_url);Refresh();}
- }));
- foreach(var g in queue.GroupBy(j=>j.R.Id)){
- bool ok=g.All(j=>j.Status=="下载成功");State[g.Key]=ok?"下载成功":"未全部完成";
- if(ok&&manual==null)await Clean(g.First().R,g.First().L.tag_name,g.Select(j=>j.P.Platform).Distinct());
- }
+ await Drain(queue);
  }finally{try{await CloseAria();}finally{Busy=false;Db.Save("state",State);Refresh();}}
  }
  internal async Task Clean(Repo source,string currentTag,IEnumerable<string> platforms){
@@ -223,26 +206,27 @@ partial class Engine {
  using(var output=new FileStream(tmp,pos==0?FileMode.Create:FileMode.Append,FileAccess.Write,FileShare.None,65536,true)){
  byte[] buf=new byte[65536];var watch=Stopwatch.StartNew();long start=pos;
  while(true){
- while(j.Pause){j.Status="已暂停";await Task.Delay(200,ct);}
+ while(j.Halted){j.Status="已暂停";await Task.Delay(200,ct);}
  using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromSeconds(C.Timeout));
  int read=await input.ReadAsync(buf,timeout.Token);if(read==0)break;
  pos+=read;if(pos>a.size)throw new Exception("资源大小异常");
  await output.WriteAsync(buf.AsMemory(0,read),ct);await Throttle(read,ct);
  double sec=Math.Max(.01,watch.Elapsed.TotalSeconds);
- j.Progress=100d*pos/Math.Max(1,a.size);j.Status=$"HttpClient · {Size(pos)} / {Size(a.size)}    {Size((long)((pos-start)/sec))}/s";
+ j.Sample(pos);j.Progress=100d*pos/Math.Max(1,a.size);j.Status=$"HttpClient · {Size(pos)} / {Size(a.size)}    {Size((long)((pos-start)/sec))}/s";
  if(C.Limit>0){double delay=(pos-start)/(1024d*C.Limit)-sec;if(delay>0)await Task.Delay(TimeSpan.FromSeconds(delay),ct);}
  }}
  if(pos!=a.size)throw new Exception("下载不完整");
  if(a.digest?.StartsWith("sha256:",StringComparison.OrdinalIgnoreCase)==true&&!a.digest[7..].Equals(await Hash(tmp,ct),StringComparison.OrdinalIgnoreCase)){File.Delete(tmp);throw new Exception("SHA-256 校验失败");}
  }
+ internal Func<Asset,string,Job,Task> TestTransfer;
  async Task Transfer(Job j){
  var a=j.P.File;var r=j.R;var l=j.L;var ct=j.Stop.Token;
  string path=Target(r,l,j.P),dir=Path.GetDirectoryName(path);
  Directory.CreateDirectory(dir);
  string tmp=Path.Combine(dir,".rd-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Key(l,a))))[..24]+".part");
- j.Status="连接中…";await DownloadPackage(a,tmp,j);
+ j.Status="连接中…";if(TestTransfer==null)await DownloadPackage(a,tmp,j);else await TestTransfer(a,tmp,j);j.Status="正在校验";j.Speed=0;
  var hash=await Hash(tmp,ct);ct.ThrowIfCancellationRequested();
- if(await Current(r,l,j.P,hash,ct)){File.Delete(tmp);return;} string dest=path;
+ if(await Current(r,l,j.P,hash,ct)){File.Delete(tmp);j.Reused=true;return;} string dest=path;
  ct.ThrowIfCancellationRequested();
  for(int i=1;File.Exists(dest);i++){
  var prev=Files.FindLast(x=>x.Path==dest&&x.Repo==r.Id&&x.Key==Key(l,a));

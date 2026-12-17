@@ -69,7 +69,7 @@ static class SystemTasks {
 class Program {
  [STAThread] static void Main(string[] args){
  if(args.Length==2&&args[0]=="--apply"){SystemTasks.Apply(int.Parse(args[1]));return;}
- bool settings=args.Contains("--test-settings");bool engines=args.Contains("--test-engines");bool preview=args.Contains("--screenshots");bool portable=args.Contains("--test-portable");bool api=args.Contains("--test-api");bool index=args.Contains("--test-index");bool local=args.Contains("--test-locations");bool test=settings||engines||preview||portable||api||index||local||args.Contains("--test");
+ bool workspace=args.Contains("--test-workspace");bool settings=args.Contains("--test-settings");bool engines=args.Contains("--test-engines");bool preview=args.Contains("--screenshots");bool portable=args.Contains("--test-portable");bool api=args.Contains("--test-api");bool index=args.Contains("--test-index");bool local=args.Contains("--test-locations");bool test=workspace||settings||engines||preview||portable||api||index||local||args.Contains("--test");
  if(test)Home=Path.Combine(Path.GetTempPath(),"ReleaseDesk-"+Guid.NewGuid());
  try{
  using var mutex=new Mutex(true,SystemTasks.Id,out bool first);
@@ -98,7 +98,7 @@ class Program {
  w.Tick();
  };timer.Start();
  app.Startup+=async(_,_)=>{
- if(test){try{if(settings)await w.TestSettings();else if(engines)await w.TestEngines();else if(preview)w.Screenshots();else if(portable)await w.TestPortable();else if(api)await w.TestApi();else if(index)await w.TestIndex();else if(local)await w.TestLocations();else await w.Test();File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),"OK\n"+Home);}catch(Exception ex){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),ex.ToString());Environment.ExitCode=1;}app.Shutdown();return;}
+ if(test){try{if(workspace)await w.TestWorkspace();else if(settings)await w.TestSettings();else if(engines)await w.TestEngines();else if(preview)w.Screenshots();else if(portable)await w.TestPortable();else if(api)await w.TestApi();else if(index)await w.TestIndex();else if(local)await w.TestLocations();else await w.Test();File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),"OK\n"+Home);}catch(Exception ex){File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"test.txt"),ex.ToString());Environment.ExitCode=1;}app.Shutdown();return;}
  if(!scheduled){try{await e.RefreshQuota(automatic:true);w.Tick();}catch(Exception ex){e.Log("API 额度",ex.Message);}} if(scheduled){await w.Scan(true);if(!w.IsVisible){if(e.C.Notify)await Task.Delay(3500);if(!w.IsVisible&&!e.Busy)app.Shutdown();}}
  };
  app.Run();w.Tray.Dispose();e.Db.Dispose();
