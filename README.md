@@ -84,7 +84,7 @@
 从同一版本的 Release 下载 SHA256SUMS.txt，使用 PowerShell 计算 ZIP 哈希并核对。
 
 ```powershell
-Get-FileHash .\ReleaseDesk-1.4.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\ReleaseDesk-1.4.1-win-x64.zip -Algorithm SHA256
 ```
 
 若已取得可信的本仓库源码，将独立 EXE 和对应的 .sig 一起放在 dist 目录，然后在仓库根目录执行 `./scripts/verify.ps1` 核验签名。

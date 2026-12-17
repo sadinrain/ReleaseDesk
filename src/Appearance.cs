@@ -26,7 +26,12 @@ partial class Desk {
  }
  internal void SyncTheme(bool dark){
  if(appliedDark==dark)return;
- ApplicationThemeManager.Apply(dark?ApplicationTheme.Dark:ApplicationTheme.Light);
+ // Keep the native title bar under Windows control, as at startup.
+ var dictionaries=Application.Current.Resources.MergedDictionaries;
+ var theme=dictionaries.OfType<Wpf.Ui.Markup.ThemesDictionary>().Single();
+ dictionaries[dictionaries.IndexOf(theme)]=new Wpf.Ui.Markup.ThemesDictionary{
+  Theme=dark?ApplicationTheme.Dark:ApplicationTheme.Light
+ };
  Palette(dark);
  }
  static readonly ControlTemplate ButtonSkin=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""

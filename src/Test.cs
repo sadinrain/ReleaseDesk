@@ -203,6 +203,7 @@ partial class Desk {
  var entry=Input("unsaved");body.Children.Add(entry);
  foreach(bool dark in new[]{true,false}){
  SyncTheme(dark);UpdateLayout();
+ CheckCase(Background==Bg&&Foreground==TextColor&&title.Foreground==TextColor&&title.IsVisible&&title.Text.Length>0&&Bg.Color.A==255,"Theme keeps window background and page title");
  CheckCase(entry.Text=="unsaved"&&body.Children.Contains(entry)&&appliedDark==dark,"Switch without resetting fields");
  CheckCase(primary.Foreground==Brushes.White&&primary.Template==ButtonSkin&&primary.Template.FindName("shade",primary) is Border,"High contrast primary template");
  CheckCase(ButtonSkin.Triggers.OfType<Trigger>().Single(t=>t.Property==UIElement.IsMouseOverProperty).Setters.Cast<Setter>().All(s=>s.TargetName=="shade"&&s.Property==Border.BackgroundProperty),"Hover changes background layer only");
