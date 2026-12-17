@@ -29,12 +29,12 @@ static class ShellBin {
  }
 }
 partial class Desk {
- async Task LocalTools(bool clean){
+ async Task LocalTools(bool clean,Repo only=null){
  if(!CanEdit())return;
  using var stop=new CancellationTokenSource();
  var text=T("准备扫描…",13,Muted);var offline=Check("仅离线扫描 · 使用历史索引和已有缓存",E.Paused);
  var list=Stack(Box(Stack(T(clean?"核对重复安装包":"重建下载记录",17,TextColor,true),
- T(clean?"扫描已保存的仓库目录。仅比较同一文件夹内同类型的安装包，按 SHA-256 核实内容。":"先校验本地文件。在线模式优先使用 10 分钟内的发布缓存，限流或断网时自动回退。",13,Muted),text)));
+ T(clean?"按 SHA-256 核对同目录副本及独立目录与全局目录中的历史副本。跨目录时优先保留独立目录中的安装包。":"先校验本地文件。在线模式优先使用 10 分钟内的发布缓存，限流或断网时自动回退。",13,Muted),text)));
  if(!clean){list.Children.Add(offline);list.Children.Add(T(E.QuotaText,13,Muted));}var buttons=Row();var w=Dialog(clean?"清理重复文件":"扫描本地文件",list,buttons);
  bool working=false;
  w.Closing+=(_,a)=>{if(working){stop.Cancel();a.Cancel=true;}};
@@ -47,7 +47,7 @@ partial class Desk {
  void Report(string path)=>text.Text="正在检查   "+path;
  await Task.Yield();
  if(!clean){offline.IsEnabled=false;text.Text=await E.ScanLocal(Report,stop.Token,offline:offline.IsChecked==true);return;}
- E.Busy=true;pairs=await E.Duplicates(Report,stop.Token);
+ E.Busy=true;pairs=only==null?await E.Duplicates(Report,stop.Token):await E.CrossCopies(Report,stop.Token,only);
  }catch(OperationCanceledException){text.Text="已停止扫描";return;}
  catch(Exception ex){text.Text="扫描失败 · "+ex.Message;return;}
  finally{working=false;E.Busy=false;buttons.Children.Clear();buttons.Children.Add(B("关闭",w.Close));}
@@ -60,7 +60,7 @@ partial class Desk {
  foreach(var group in pairs.GroupBy(p=>p.Keep)){
  var section=Stack(T("保留   "+Path.GetFileName(group.Key),15,TextColor,true),T(Path.GetDirectoryName(group.Key),12,Muted));
  foreach(var pair in group){
- var check=Check("",false);check.Content=T("移入回收站   "+Path.GetFileName(pair.Copy)+"   ·   "+Size(pair.Bytes),13);
+ var check=Check("",false);check.Content=T((pair.CrossRepo==null?"移入回收站   ":"跨目录 · 移入回收站   ")+pair.Copy+"   ·   "+Size(pair.Bytes),13);
  check.Click+=(_,_)=>Summary();section.Children.Add(check);choices.Add((pair,check));}
  list.Children.Add(Box(section));}
  Summary();

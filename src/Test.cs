@@ -116,6 +116,20 @@ partial class Desk {
  E.Files.Clear();E.Files.Add(new(r.Id,"Android","v1",Key(l,a),number,hash));
  await E.Recycle(duplicate,ShellBin.Send);
  CheckCase(File.Exists(first)&&!File.Exists(number)&&File.Exists(other)&&E.Db.Read("files",new List<Entry>()).Single().Path==first,"Windows recycle and SQLite remap");
+ var historical=Path.Combine(C.Base,"Android",r.Name);
+ Directory.CreateDirectory(historical);
+ var extra=Path.Combine(historical,"old-name.apk");File.Copy(first,extra);
+ var unrelated=Path.Combine(historical,"personal.apk");File.WriteAllBytes(unrelated,new byte[bytes.Length]);
+ var cross=(await E.Duplicates(_=>{},default)).Single();
+ CheckCase(cross.Keep==first&&cross.Copy==extra&&cross.CrossRepo==r.Id,"Cross-directory match by SHA-256, keep custom");
+ File.AppendAllText(extra,"changed");
+ try{await E.Recycle(cross,_=>throw new Exception("Unsafe cleanup"));throw new Exception("Changed copy accepted");}catch(IOException){}
+ File.WriteAllBytes(extra,bytes);
+ var custom=r.Custom;r.Custom="";
+ try{await E.Recycle(cross,_=>throw new Exception("Unsafe cleanup"));throw new Exception("Stale rule accepted");}catch(IOException){}
+ r.Custom=custom;
+ await E.Recycle(cross,ShellBin.Send);
+ CheckCase(File.Exists(first)&&File.Exists(unrelated)&&!File.Exists(extra)&&E.Files.Single().Path==first,"Re-check changes, recycle only historical copy");
  var renamed=Path.Combine(r.Custom,"renamed.apk");File.Move(first,renamed);
  var summary=await E.ScanLocal(_=>{},default,_=>Task.FromResult(l));
  CheckCase(E.State[r.Id]=="已是最新"&&E.Files.Single().Path==renamed,summary);
@@ -184,6 +198,17 @@ partial class Desk {
  await E.Run(C.Repos,true,fresh:true);
  CheckCase(E.Paused&&E.QuotaText.Contains("00:01:30"),"429 retry-after");
  Page(0);Tick();UpdateLayout();
+ CheckCase(!footer.Text.Contains("API")&&!footer.Text.Contains("倒计时"),"No quota on sidebar");
+ var primary=actions.Children.OfType<Button>().Last();
+ var entry=Input("unsaved");body.Children.Add(entry);
+ foreach(bool dark in new[]{true,false}){
+ SyncTheme(dark);UpdateLayout();
+ CheckCase(entry.Text=="unsaved"&&body.Children.Contains(entry)&&appliedDark==dark,"Switch without resetting fields");
+ CheckCase(primary.Foreground==Brushes.White&&primary.Template==ButtonSkin&&primary.Template.FindName("shade",primary) is Border,"High contrast primary template");
+ CheckCase(ButtonSkin.Triggers.OfType<Trigger>().Single(t=>t.Property==UIElement.IsMouseOverProperty).Setters.Cast<Setter>().All(s=>s.TargetName=="shade"&&s.Property==Border.BackgroundProperty),"Hover changes background layer only");
+ }
+ C.FollowSystem=true;CheckCase(Clone(C).FollowSystem&&C.EffectiveDark==Config.SystemDark(),"Follow Windows app color");
+ C.FollowSystem=false;body.Children.Remove(entry);UpdateLayout();
  var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
  bmp.Render(this);var enc=new System.Windows.Media.Imaging.PngBitmapEncoder();enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));using var output=File.Create(Path.Combine(AppContext.BaseDirectory,"limit.png"));enc.Save(output);
  }

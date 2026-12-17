@@ -15,12 +15,6 @@ partial class Desk:Window {
  ScrollViewer scroll=new();
  Dictionary<Job,(TextBlock,ProgressBar)> meters=new();
  Brush ColorOf(string hex)=>(Brush)new BrushConverter().ConvertFromString(hex);
- Brush Bg=>ColorOf(C.Dark?"#191C23":"#F4F6FA");
- Brush Paper=>ColorOf(C.Dark?"#252935":"#FFFFFF");
- Brush TextColor=>ColorOf(C.Dark?"#F1F4FA":"#19253B");
- Brush Muted=>ColorOf(C.Dark?"#B2BCCD":"#566780");
- Brush Blue=>ColorOf(C.Dark?"#8DB9FF":"#2159CB");
- Brush Tint=>ColorOf(C.Dark?"#303D59":"#E6EEFF");
  TextBlock T(string s,double size=14,Brush brush=null,bool bold=false)=>new(){Text=s,FontSize=size,Foreground=brush??TextColor,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,Margin=new(3,4,3,4),VerticalAlignment=VerticalAlignment.Center};
  StackPanel Stack(params UIElement[] list){var p=new StackPanel();foreach(var i in list)p.Children.Add(i);return p;}
  WrapPanel Row(params UIElement[] list){var p=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};foreach(var i in list)p.Children.Add(i);return p;}
@@ -30,7 +24,8 @@ partial class Desk:Window {
  async Task Guard(Func<Task> act){try{await act();}catch(Exception ex){MessageBox.Show(ex.Message,"ReleaseDesk");}}
  Button Btn(string s,Func<Task> action,bool primary=false){
  var b=new Button{Content=s,Padding=new(14,8,14,8),Margin=new(3),Cursor=Cursors.Hand,VerticalAlignment=VerticalAlignment.Center,MinHeight=34};
- if(primary){b.Background=ColorOf("#225CD2");b.Foreground=Brushes.White;}
+ b.Template=ButtonSkin;b.Foreground=TextColor;b.Background=Paper;b.BorderBrush=ButtonEdge;b.BorderThickness=new(1);b.HorizontalContentAlignment=HorizontalAlignment.Center;
+ if(primary){b.BorderThickness=new(0);b.Background=ColorOf("#225CD2");b.Foreground=Brushes.White;}
  b.Click+=async(_,_)=>{b.IsEnabled=false;await Guard(action);b.IsEnabled=true;};return b;}
  Button B(string s,Action a,bool primary=false)=>Btn(s,()=>{a();return Task.CompletedTask;},primary);
  TextBox Input(string s="",int lines=1)=>new(){Text=s,Margin=new(3,3,3,9),MinHeight=34,Height=lines==1?double.NaN:lines*24,AcceptsReturn=lines>1,TextWrapping=lines>1?TextWrapping.Wrap:TextWrapping.NoWrap,VerticalScrollBarVisibility=lines>1?ScrollBarVisibility.Auto:ScrollBarVisibility.Hidden};
@@ -54,7 +49,7 @@ partial class Desk:Window {
  }
  string p=r==null?C.Base:C.Location(r);Directory.CreateDirectory(p);Open(p);}
  public Desk(Engine engine){
- E=engine;Title="ReleaseDesk   ·   GitHub 软件管理";Width=1100;Height=760;MinWidth=880;MinHeight=600;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+ E=engine;Palette(C.EffectiveDark);Title="ReleaseDesk   ·   GitHub 软件管理";Width=1100;Height=760;MinWidth=880;MinHeight=600;WindowStartupLocation=WindowStartupLocation.CenterScreen;
  FontFamily=new FontFamily("Microsoft YaHei UI");FontSize=14;
  var m=new Forms.ContextMenuStrip();
  m.Items.Add("打开 ReleaseDesk",null,(_,_)=>Reveal());
@@ -107,7 +102,7 @@ partial class Desk:Window {
  }}
  public void Tick(){
  footer.Text=E.Busy?"●  正在处理任务":!E.Db.Read("registered",false)?"首次使用请保存设置\n以启用系统定时任务":C.Daily?"下次检查\n"+SystemTasks.Next(C).ToString("MM-dd  HH:mm"):"每日检查已关闭";
- footer.Text+="\n\n"+E.QuotaText;footer.Foreground=E.Paused?Blue:Muted; if(page==1)foreach(var (j,p) in meters){p.Item1.Text=j.Status;p.Item2.Value=j.Progress;}
+ footer.Foreground=Muted; if(page==1)foreach(var (j,p) in meters){p.Item1.Text=j.Status;p.Item2.Value=j.Progress;}
  }
  Dictionary<string,BitmapImage> icons=new();
  HashSet<string> loading=new();

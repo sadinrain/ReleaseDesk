@@ -68,7 +68,8 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  if(changed){E.State.Remove(r.Id);E.Db.Save("state",E.State);}
  }
 
- Save();w.Close();if(now.IsChecked==true)await E.Run(new[]{r},true);
+ bool checkCustom=r.Custom!=""&&(old==null||old.Custom!=r.Custom||old.ByPlatform!=r.ByPlatform);
+ Save();w.Close();if(now.IsChecked==true)await E.Run(new[]{r},true);if(checkCustom)await CheckCustomCopies(r);
  },true));w.ShowDialog();
  }
  async Task Details(Repo r){
@@ -98,19 +99,19 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  SystemTasks.Check(c);E.C=c;Save();w.Close();},true));w.ShowDialog();
  }
  void Theme(){
- ApplicationThemeManager.Apply(C.Dark?ApplicationTheme.Dark:ApplicationTheme.Light);Layout();Page(3);}
+ SyncTheme(C.EffectiveDark);Layout();Page(3);}
  void Settings(){
  subtitle.Text="修改后请保存，系统任务会随设置同步";
  var root=Input(C.Root);root.ToolTip=C.Base;
  var daily=Check("每日定时检查",C.Daily);var startup=Check("登录后启动",C.Startup);var hide=Check("启动到托盘",C.Hidden);var catchup=Check("错过后补执行",C.CatchUp);
- var auto=Check("检查时自动下载",C.Auto);var notify=Check("完成后通知",C.Notify);var dark=Check("深色模式",C.Dark);
+ var auto=Check("检查时自动下载",C.Auto);var notify=Check("完成后通知",C.Notify);var dark=Combo(C.FollowSystem?2:C.Dark?1:0,"浅色","深色","跟随系统");
  var times=Input(C.Times);var modes=new[]{3,1,4,0,2};var layout=Combo(Array.IndexOf(modes,C.Layout),"平台 / 软件名（推荐）","软件名 / 平台","平台（集中存放）","软件名（旧版）","软件名 / 版本 / 平台（旧版）");var rename=Check("统一重命名",C.Rename);
  var keep=Input(C.Keep+"");var parallel=Input(C.Parallel+"");var limit=Input(C.Limit+"");var retry=Input(C.Retry+"");var timeout=Input(C.Timeout+"");
  var proxy=Input(C.Proxy);var token=new PasswordBox{Margin=new(3),MinHeight=34};var clear=Check("移除已保存的 Token",false);
  var update=Input(C.UpdateRepo);var key=Input(C.PublicKey,4);
  var space=T("",13,Muted);var enginePanel=EngineSettings(out var readEngine);
  Config Read(){
- var c=Clone(C);c.Root=root.Text.Trim();c.Daily=daily.IsChecked==true;c.Startup=startup.IsChecked==true;c.Hidden=hide.IsChecked==true;c.CatchUp=catchup.IsChecked==true;c.Auto=auto.IsChecked==true;c.Notify=notify.IsChecked==true;c.Dark=dark.IsChecked==true;
+ var c=Clone(C);c.Root=root.Text.Trim();c.Daily=daily.IsChecked==true;c.Startup=startup.IsChecked==true;c.Hidden=hide.IsChecked==true;c.CatchUp=catchup.IsChecked==true;c.Auto=auto.IsChecked==true;c.Notify=notify.IsChecked==true;c.FollowSystem=dark.SelectedIndex==2;if(!c.FollowSystem)c.Dark=dark.SelectedIndex==1;
  c.Times=times.Text.Trim();c.Layout=modes[layout.SelectedIndex];c.Rename=rename.IsChecked==true;c.Keep=int.Parse(keep.Text);c.Parallel=int.Parse(parallel.Text);c.Limit=int.Parse(limit.Text);c.Retry=int.Parse(retry.Text);c.Timeout=int.Parse(timeout.Text);c.Proxy=proxy.Text.Trim();c.UpdateRepo=update.Text.Trim();c.PublicKey=key.Text.Trim();readEngine(c);SystemTasks.Check(c);return c;}
  actions.Children.Add(B("导入配置",Import));actions.Children.Add(B("导出配置",()=>{var d=new Microsoft.Win32.SaveFileDialog{FileName="ReleaseDesk.json",Filter="配置|*.json"};if(d.ShowDialog()==true){var c=Read();c.PublicKey=c.UpdateRepo="";File.WriteAllText(d.FileName,Serialize(c));}}));
  actions.Children.Add(Btn("保存设置",async()=>{
@@ -137,7 +138,7 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  await ReviewLayout(target);
  },true),Field("目录结构",layout,240)),Row(Field("保留版本数 · 0 为全部",keep,170),rename),
  Row(Btn("清理重复文件",()=>LocalTools(true)),Btn("统计目录占用",async()=>{var path=Read().Base;space.Text="正在统计…";space.Text=await Task.Run(()=>Size(new DirectoryInfo(path).EnumerateFiles("*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}).Sum(f=>f.Length)));}),space))));
- body.Children.Add(Box(Stack(T("计划与外观",17,TextColor,true),Field("每日时间  ·  例如 08:00, 18:30",times),Row(daily,catchup,startup,hide),Row(auto,notify,dark),T("关闭窗口会最小化到托盘。退出请使用托盘菜单。",12,Muted))));
+ body.Children.Add(Box(Stack(T("计划与外观",17,TextColor,true),Field("每日时间  ·  例如 08:00, 18:30",times),Row(daily,catchup,startup,hide),Row(auto,notify,Field("颜色模式",dark,175)),T("关闭窗口会最小化到托盘。退出请使用托盘菜单。",12,Muted))));
  body.Children.Add(enginePanel);
  body.Children.Add(Box(Stack(T("下载与网络",17,TextColor,true),Row(Field("并发数 1–16",parallel,132),Field("单任务 KB/s · 0 不限",limit,170),Field("重试 0–20",retry,120),Field("超时秒数 5–3600",timeout,158)),
  Field("代理 · 留空跟随系统，direct 直连，或输入 HTTP / HTTPS / SOCKS5 地址",proxy),

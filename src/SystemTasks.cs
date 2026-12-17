@@ -80,7 +80,7 @@ class Program {
  var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
  app.DispatcherUnhandledException+=(_,a)=>{MessageBox.Show(a.Exception.Message,"ReleaseDesk");a.Handled=true;};
  var e=new Engine();
- app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary{Theme=e.C.Dark?Wpf.Ui.Appearance.ApplicationTheme.Dark:Wpf.Ui.Appearance.ApplicationTheme.Light});
+ app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary{Theme=e.C.EffectiveDark?Wpf.Ui.Appearance.ApplicationTheme.Dark:Wpf.Ui.Appearance.ApplicationTheme.Light});
  app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
  var w=new Desk(e);
  app.MainWindow=w;
@@ -88,6 +88,7 @@ class Program {
  if(!hidden)w.Show();
  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
  DateTimeOffset retryQuota=DateTimeOffset.MinValue;timer.Tick+=async(_,_)=>{
+ if(e.C.FollowSystem)w.SyncTheme(e.C.EffectiveDark);
  if(show.WaitOne(0))w.Reveal();
  if(!test&&!scheduled&&!e.Busy&&!e.LocalOnly&&e.NeedsQuotaRefresh&&DateTimeOffset.UtcNow>=retryQuota){
  retryQuota=DateTimeOffset.UtcNow.AddMinutes(5);

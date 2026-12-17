@@ -1,4 +1,4 @@
-record Duplicate(string Keep,string Copy,string Hash,long Bytes);
+record Duplicate(string Keep,string Copy,string Hash,long Bytes,string CrossRepo=null);
 partial class Engine {
  static readonly StringComparer Paths=StringComparer.OrdinalIgnoreCase;
  static readonly HashSet<string> Packages=new(new[]{".apk",".exe",".msi",".msix",".msixbundle",".appx",".zip",".7z"},Paths);
@@ -121,11 +121,20 @@ partial class Engine {
  if(!seen.TryAdd(hash,f.FullName))result.Add(new(seen[hash],f.FullName,hash,f.Length));
  }
  }}
+ var cross=await CrossCopies(progress,ct);
+ var protectedPaths=cross.Select(x=>x.Keep).ToHashSet(Paths);
+ var historical=cross.Select(x=>x.Copy).ToHashSet(Paths);
+ result.RemoveAll(x=>protectedPaths.Contains(x.Copy)||historical.Contains(x.Copy)||historical.Contains(x.Keep));
+ result.AddRange(cross);
  return result;
  }
  internal async Task Recycle(Duplicate pair,Action<string> send){
- if(Paths.Equals(pair.Keep,pair.Copy)||!Paths.Equals(Path.GetDirectoryName(pair.Copy),Path.GetDirectoryName(pair.Keep))||
- !ActiveDirs().Any(dir=>Paths.Equals(dir,Path.GetDirectoryName(pair.Copy)))||
+ if(pair.CrossRepo!=null){
+ var repo=C.Repos.Find(x=>x.Id==pair.CrossRepo);
+ if(repo==null||!(await CrossCopies(_=>{},default,repo)).Contains(pair))throw new IOException("跨目录副本或仓库设置已变化");
+ }else if(!Paths.Equals(Path.GetDirectoryName(pair.Copy),Path.GetDirectoryName(pair.Keep))||
+ !ActiveDirs().Any(dir=>Paths.Equals(dir,Path.GetDirectoryName(pair.Copy))))throw new IOException("目录已变化");
+ if(Paths.Equals(pair.Keep,pair.Copy)||
  !Regular(pair.Keep)||!Regular(pair.Copy))throw new IOException("文件位置已变化，请重新扫描");
  using var guard=File.OpenRead(pair.Keep);
  if(Convert.ToHexString(await SHA256.HashDataAsync(guard))!=pair.Hash||await Hash(pair.Copy)!=pair.Hash)
@@ -138,7 +147,15 @@ partial class Engine {
  }
  send(pair.Copy);
  if(File.Exists(pair.Copy))throw new IOException("移入回收站未完成");
- StoreIndex(next);Log("重复文件清理","已移入回收站 · "+pair.Copy+"   保留 · "+pair.Keep);
+ StoreIndex(next);
+ if(pair.CrossRepo!=null){
+ var dir=Path.GetDirectoryName(pair.Copy);
+ if(Paths.Equals(dir,Path.Combine(C.Base,"Windows",Safe(C.Repos.First(x=>x.Id==pair.CrossRepo).Name)))||
+ Paths.Equals(dir,Path.Combine(C.Base,"Android",Safe(C.Repos.First(x=>x.Id==pair.CrossRepo).Name)))){
+ try{if(!C.Repos.Any(r=>r.Custom!=""&&Paths.Equals(C.Location(r),dir)))Directory.Delete(dir,false);}catch{}
+ }
+ }
+ Log("重复文件清理","已移入回收站 · "+pair.Copy+"   保留 · "+pair.Keep);
  }
 }
 
