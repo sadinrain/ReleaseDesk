@@ -91,13 +91,13 @@ Get-FileHash .\ReleaseDesk-1.4.0-win-x64.zip -Algorithm SHA256
 
 ## 开发与发布
 
-在 Windows 上安装 .NET SDK 10.0.405（见 global.json） 和 PowerShell 7，然后运行：
+在 Windows x64 上安装 Git、Python 3.11+、PowerShell 7 和 [global.json](global.json) 指定的 .NET SDK。在仓库根目录运行以下命令即可构建绿色包并完成本地验证。
 
 ```powershell
-./scripts/package.ps1
+python scripts/maintain.py check
 ```
 
-绿色版输出到 dist。依赖锁定在 [packages.lock.json](src/packages.lock.json)。[维护指南](docs/maintenance.md)说明测试、签名和标签发布流程。
+本地测试包输出到 `dist/local/`，依赖锁定在 [packages.lock.json](src/packages.lock.json)。可查阅[项目速查](PROJECT.md)、[测试与发布指南](RELEASE.md)、[协作约定](AGENTS.md)和[交接速览](HANDOFF.md)。
 
 ## 使用授权
 

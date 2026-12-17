@@ -26,28 +26,13 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           global-json-file: global.json
-      - name: Build portable application
+      - name: Build, verify and test the portable application
         shell: pwsh
-        run: ./scripts/package.ps1
-      - name: Run isolated tests
-        shell: pwsh
-        run: |
-          Expand-Archive (Get-Item dist/ReleaseDesk-*-win-x64.zip).FullName artifacts/qa
-          $app=(Get-Item artifacts/qa/ReleaseDesk-*-win-x64).FullName
-          foreach ($file in 'COPYING','Source.zip','aria2c.exe') {
-            if (!(Test-Path "$app/Engines/aria2/$file")) { throw "Missing $file" }
-          }
-          foreach ($test in '--test-engines','--test-api','--test-portable','--test-locations','--test-index','--test-settings','--test-workspace') {
-            $p = Start-Process -FilePath "$app/ReleaseDesk.exe" -ArgumentList $test -Wait -PassThru -WindowStyle Hidden
-            if ($p.ExitCode -ne 0 -or (Get-Content "$app/test.txt" -First 1) -ne 'OK') {
-              Get-Content "$app/test.txt"
-              throw "Failed $test"
-            }
-          }
+        run: python scripts/maintain.py check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ReleaseDesk-win-x64
-          path: dist/ReleaseDesk-*-win-x64.zip
+          path: dist/local/ReleaseDesk-*-win-x64.zip
           if-no-files-found: error
           retention-days: 7
 
