@@ -17,6 +17,12 @@ partial class Desk {
  Set(TextColor,"#F1F4FA","#19253B");Set(Muted,"#B2BCCD","#566780");
  Set(Blue,"#8DB9FF","#2159CB");Set(Tint,"#303D59","#E6EEFF");
  Set(ButtonEdge,"#50576B","#CCD4E1");
+ // WPF can freeze template resources. Keep the live palette brushes mutable.
+ var resources=Application.Current.Resources;
+ resources["PrefAccent"]=Blue.Clone();
+ resources["PrefTint"]=Tint.Clone();
+ resources["PrefText"]=TextColor.Clone();
+ resources["PrefMuted"]=Muted.Clone();
  }
  internal void SyncTheme(bool dark){
  if(appliedDark==dark)return;

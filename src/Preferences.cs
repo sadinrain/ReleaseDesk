@@ -24,6 +24,13 @@ partial class Desk {
 
  sealed partial class Prefs {
   readonly Desk d;
+  const int EditorWidth=202;
+  static readonly ResourceDictionary Skins=new(){
+   Source=new Uri("pack://application:,,,/PreferenceStyles.xaml")
+  };
+  void Skin(Control control,string template){
+   control.Template=(ControlTemplate)Skins[template];
+  }
   Engine E=>d.E;
   Config Saved=>d.C;
   public Config Draft {get;private set;}
@@ -31,7 +38,7 @@ partial class Desk {
   internal int Index {get;private set;}
   internal static readonly string[] Names={"常规","下载与存储","下载引擎","网络与 GitHub","备份与迁移","应用更新"};
   readonly StackPanel[] panels=new StackPanel[6];
-  readonly Button[] tabs=new Button[6];
+  internal readonly Button[] tabs=new Button[6];
   readonly List<(int Tab,string Label,string Terms,FrameworkElement Target)> entries=new();
   readonly Dictionary<FrameworkElement,(int Tab,string Error)> errors=new();
   internal readonly Dictionary<string,TextBox> editors=new();
@@ -95,6 +102,7 @@ partial class Desk {
    var groups=new Grid{HorizontalAlignment=HorizontalAlignment.Left};
    for(int i=0;i<Names.Length;i++){
     int n=i;var tab=d.B(Names[n],()=>Select(n));
+    Skin(tab,"Category");tab.FocusVisualStyle=(Style)Skins["KeyboardLine"];
     tab.Background=Brushes.Transparent;tab.BorderThickness=new(0);tab.Padding=new(2,8,2,10);tab.Margin=new(0);
     var host=new Border{Child=tab,BorderBrush=d.Blue,Margin=new(0,0,29,0)};
     groups.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});Grid.SetColumn(host,i);groups.Children.Add(host);tabs[i]=tab;
@@ -111,6 +119,7 @@ partial class Desk {
    foreach(var key in errors.Where(x=>x.Value.Tab==tab).Select(x=>x.Key).ToArray())errors.Remove(key);
    panels[tab]=tab switch {0=>General(),1=>Storage(),2=>EngineTab(),3=>Network(),4=>Backup(),_=>Update()};
   }
+  internal Task Inspection {get;private set;}=Task.CompletedTask;
   internal void Select(int tab,bool remember=true){
    ready=false;search.Clear();ready=true;
    Index=tab;
@@ -120,7 +129,7 @@ partial class Desk {
     ((Border)b.Parent).BorderThickness=new(0,0,0,i==tab?3:0);
    }
    d.body.Children.Clear();d.body.Children.Add(panels[tab]);d.scroll.ScrollToTop();
-   if(tab==2)_=RefreshEngine();
+   if(tab==2)Inspection=RefreshEngine();
   }
   internal IEnumerable<(int Tab,string Label,string Terms,FrameworkElement Target)> Matches()=>
    entries.Where(x=>(x.Terms+" "+Names[x.Tab]).Contains(search.Text.Trim(),StringComparison.OrdinalIgnoreCase));
@@ -166,17 +175,32 @@ partial class Desk {
    validate[input]=Run;input.TextChanged+=(_,_)=>Run();Run();
    return d.Stack(input,warning);
   }
+  StackPanel NumericEditor(TextBox t,string title,string unit,Func<string,string> check){
+   // Reserve the same unit column even for counts. Validation goes below both columns.
+   t.Width=148;t.Margin=new(0);t.Padding=new(11,5,8,5);
+   t.TextAlignment=TextAlignment.Left;t.HorizontalContentAlignment=HorizontalAlignment.Left;
+   t.HorizontalAlignment=HorizontalAlignment.Left;
+   t.VerticalContentAlignment=VerticalAlignment.Center;
+   t.BorderBrush=d.ButtonEdge;t.Foreground=d.TextColor;t.Background=d.Paper;
+   var editor=Validate(t,title,check);
+   editor.Width=EditorWidth;
+   editor.Children.Remove(t);
+   var suffix=Label(unit,13,d.Muted);suffix.Margin=new(8,0,0,0);
+   var line=new DockPanel();line.Children.Add(t);line.Children.Add(suffix);
+   editor.Children.Insert(0,line);
+   return editor;
+  }
   FrameworkElement Number(string title,int value,int min,int max,Action<int> set,string unit=""){
-   var t=d.Input(value.ToString());t.Width=98;t.Margin=new(0);t.HorizontalContentAlignment=HorizontalAlignment.Center;
-   var editor=Validate(t,title,s=>{
+   return NumericEditor(d.Input(value.ToString()),title,unit,s=>{
     if(!int.TryParse(s,out var n)||n<min||n>max)return max==int.MaxValue?$"请输入 ≥ {min} 的整数":$"请输入 {min}–{max} 的整数";
     set(n);return null;
    });
-   var u=Label(unit,13,d.Muted);u.Margin=new(unit==""?0:8,0,0,0);
-   return d.Row(editor,u);
   }
-  ComboBox Choice(int index,string[] choices,Action<int> set,int width=202){
+  ComboBox Choice(int index,string[] choices,Action<int> set,int width=EditorWidth){
    var c=d.Combo(index,choices);c.Margin=new(0);c.MinWidth=0;c.Width=width;
+   Skin(c,"Choice");c.ItemContainerStyle=(Style)Skins["ChoiceItem"];
+   c.BorderBrush=d.ButtonEdge;c.Foreground=d.TextColor;c.Background=d.Paper;
+   c.MaxDropDownHeight=300;c.FontSize=13;c.FocusVisualStyle=null;
    c.SelectionChanged+=(_,_)=>{if(c.SelectedIndex>=0){set(c.SelectedIndex);Changed();}};return c;
   }
   static readonly ControlTemplate ToggleSkin=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
@@ -233,7 +257,9 @@ partial class Desk {
    var p=d.Stack(head,content);p.Margin=new(0,0,0,17);return p;
   }
   Expander More(string title,params FrameworkElement[] fields){
-   var exp=new Expander{Header=title,Content=d.Stack(fields),HorizontalContentAlignment=HorizontalAlignment.Stretch,Foreground=d.Blue,Margin=new(0,5,0,5)};
+   var exp=new Expander{Header=title,Content=d.Stack(fields),HorizontalContentAlignment=HorizontalAlignment.Stretch,
+    Foreground=d.Blue,Padding=new(0),Margin=new(0),BorderThickness=new(0),Background=Brushes.Transparent};
+   Skin(exp,"Disclosure");
    entries.Add((building,title,title,exp));return exp;
   }
  }

@@ -28,11 +28,18 @@ partial class Desk {
   Page(3);var p=preferences;
   Expect(p.Index==0&&!p.Dirty,"Saved defaults");
   for(int i=0;i<6;i++){
-   p.Select(i);if(i==2)await p.RefreshEngine();
+   p.Select(i);if(i==2)await p.Inspection;
    await Capture("tab"+i);
    Expect(body.ActualWidth<=scroll.ActualWidth+1,"Layout "+i);
   }
-  p.Select(1);p.structure.SelectedIndex=1;
+  p.Select(1);p.tabs[1].Focus();UpdateLayout();
+  Expect(p.tabs[1].Template.FindName("ring",p.tabs[1])==null&&((Border)p.tabs[1].Parent).BorderThickness.Bottom==3,"Selected category has only the underline");
+  p.structure.IsDropDownOpen=true;
+  await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+  var popup=(System.Windows.Controls.Primitives.Popup)p.structure.Template.FindName("PART_Popup",p.structure);
+  Expect(popup.IsOpen&&p.structure.ItemContainerGenerator.ContainerFromIndex(1) is ComboBoxItem,"Choice list opens");
+  p.structure.IsDropDownOpen=false;
+  p.structure.SelectedIndex=1;
   Expect(p.Dirty&&p.Example("Android").EndsWith(@"Kazumi\Android")&&C.Layout==3,"Live sample, draft isolated");
   p.Select(0);p.SetTime(null,"18:30");
   Expect(p.Draft.Times=="08:00,18:30","Add a time");
@@ -52,7 +59,7 @@ partial class Desk {
   p.editors["代理地址"].Text="http://127.0.0.1:7890";Expect(!p.HasErrors,"Valid proxy");
   p.Reset(3);
   Expect(p.Draft.Proxy==""&&p.Draft.Splits==12&&p.Draft.Layout==1&&p.Draft.Times=="06:05","Per-category reset");
-  p.Select(2);await p.RefreshEngine();
+  p.Select(2);await p.Inspection;
   Expect(p.engineStatus.Text.Contains("SHA-256 通过"),"Engine availability and hash");
   File.AppendAllText(Engine.Builtin,"invalid");await p.RefreshEngine();
   Expect(p.engineStatus.Text.Contains("不可用"),"Tampered engine reported");
@@ -63,8 +70,23 @@ partial class Desk {
   Expect(p.Index==1&&!p.Dirty&&Serialize(C)==original,"Remember tab, undo");
   Width=880;Height=600;SyncTheme(true);
   for(int i=0;i<6;i++){p.Select(i);await Capture("compact"+i);}
+  async Task CheckColumns(string name){
+   p.Select(2);await p.Inspection;UpdateLayout();
+   var fields=new[]{"并发数","全局限速","单任务限速","重试","超时","连接数","分段数","最小分段"}.Select(x=>p.editors[x]).ToArray();
+   foreach(var field in fields){
+    for(DependencyObject node=field;node!=null;node=LogicalTreeHelper.GetParent(node))
+     if(node is Expander exp)exp.IsExpanded=true;
+   }
+   await Capture(name);
+   double Left(TextBox box)=>box.TranslatePoint(new Point(),body).X;
+   Expect(fields.All(x=>x.ActualWidth>0&&x.IsDescendantOf(body)&&Math.Abs(Left(x)-Left(fields[0]))<0.5&&x.TextAlignment==TextAlignment.Left&&x.HorizontalContentAlignment==HorizontalAlignment.Left),name+" numeric columns and text left-aligned");
+  }
+  await CheckColumns("compactNumbers");
   p.Select(0);Width=1100;Height=760;await Capture("dark");
-  SyncTheme(false);
+  await CheckColumns("darkNumbers");
+  p.Select(1);p.tabs[1].Focus();await Capture("darkTab");
+  p.Select(2);await p.Inspection;await Capture("darkEngine");
+  SyncTheme(false);await CheckColumns("lightNumbers");
   p.Draft.Root=@".\Downloads";
   p.Select(2);p.editors["并发数"].Text="5";p.SetTime(null,"21:30");
   bool registered=false;

@@ -101,9 +101,9 @@ partial class Desk {
    var items=new List<FrameworkElement>{pathRow,Setting("目录结构",custom==0?"跟随全局设置的仓库使用此规则。":"已设置独立目录的仓库保留原路径。",structure,"分类 平台 保存示例 安卓 Windows",preview)};
    if(custom>0)items.Add(Setting("仓库例外","",manage,"独立目录 自定义 下载位置"));
    else entries.Add((building,"独立目录 · 在编辑仓库时设置","独立目录 自定义 下载位置",pathRow));
-   var keepBox=d.Input((Draft.Keep>5?Draft.Keep:6).ToString());keepBox.Width=92;keepBox.Margin=new(8,0,0,0);
+   var keepBox=d.Input((Draft.Keep>5?Draft.Keep:6).ToString());
    bool customKeep=Draft.Keep>5;
-   var quantity=Validate(keepBox,"保留版本数",value=>{
+   var quantity=NumericEditor(keepBox,"保留版本数","个版本",value=>{
     if(!customKeep)return null;
     if(!int.TryParse(value,out var count)||count<1)return "请输入正整数";
     Draft.Keep=count;return null;
@@ -114,7 +114,8 @@ partial class Desk {
     if(!customKeep)Draft.Keep=i;
     validate[keepBox]();
    });
-   var keep=d.Row(presets,quantity);
+   quantity.Margin=new(0,7,0,0);
+   var keep=d.Stack(presets,quantity);
    var tools=new UniformGrid{Columns=3,Margin=new(0,0,-9,0)};
    void Tool(string icon,string title,Func<Task> action){
     var b=d.Btn("",action);b.HorizontalAlignment=HorizontalAlignment.Stretch;b.Margin=new(0,0,9,0);b.Padding=new(12,12,12,12);b.MinHeight=58;
