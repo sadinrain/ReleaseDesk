@@ -60,9 +60,9 @@ partial class Desk:Window {
  E.Refresh=()=>{if(page==0)List();if(page==1)Tasks();Tick();};
  Layout();Page(0);
  }
- void Quit(){
+ async void Quit(){
  if(E.Busy){MessageBox.Show("任务正在运行，请先取消或等待完成。");return;}
- exit=true;Application.Current.Shutdown();}
+ try{if(await LeavePreferences()){exit=true;Application.Current.Shutdown();}}catch(Exception ex){MessageBox.Show(this,ex.Message,"ReleaseDesk");}}
  public void Reveal(){Show();WindowState=WindowState.Normal;Activate();}
  void Layout(){
  Background=Bg;Foreground=TextColor;
@@ -75,17 +75,20 @@ partial class Desk:Window {
  var menu=Stack(brand,nav);menu.Margin=new(13,20,12,0);side.Children.Add(menu);main.Children.Add(side);
  var content=new DockPanel{Margin=new(26,25,24,15)};
  title=T("",26,TextColor,true);subtitle=T("",13,Muted);actions=new();
- var header=Split(Stack(title,subtitle),actions);header.Margin=new(0,0,0,21);DockPanel.SetDock(header,Dock.Top);content.Children.Add(header);
+ mainHeader=Split(Stack(title,subtitle),actions);mainHeader.Margin=new(0,0,0,21);DockPanel.SetDock(mainHeader,Dock.Top);content.Children.Add(mainHeader);
+ settingsTop=new();DockPanel.SetDock(settingsTop,Dock.Top);content.Children.Add(settingsTop);
  body=new();scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new(0,0,6,0)};
  content.Children.Add(scroll);main.Children.Add(content);Content=main;
  }
  bool CanEdit(){if(!E.Busy)return true;MessageBox.Show("请等待当前检查或下载完成。");return false;}
  void Page(int i){
+ if(i!=3){preferences=null;SyncTheme(C.EffectiveDark);}
+ settingsTop.Children.Clear();mainHeader.Visibility=i==3?Visibility.Collapsed:Visibility.Visible;
  page=i;nav.Children.Clear();actions.Children.Clear();body.Children.Clear();scroll.ScrollToTop();
  string[] names={"软件管理","下载任务","更新记录","偏好设置"};
  string[] icons={"\uE71D","\uE896","\uE81C","\uE713"};
  for(int j=0;j<names.Length;j++){
- int k=j;var b=B(names[j],()=>Page(k));b.HorizontalContentAlignment=HorizontalAlignment.Left;b.HorizontalAlignment=HorizontalAlignment.Stretch;
+ int k=j;var b=Btn(names[j],async()=>{if(k==3&&page==3)return;if(await LeavePreferences())Page(k);});b.HorizontalContentAlignment=HorizontalAlignment.Left;b.HorizontalAlignment=HorizontalAlignment.Stretch;
  b.BorderThickness=new(0);b.Background=j==i?Tint:Brushes.Transparent;
  var icon=T(icons[j],17,j==i?Blue:Muted);icon.FontFamily=new FontFamily("Segoe MDL2 Assets");icon.Margin=new(0,0,13,0);
  b.Content=Row(icon,T(names[j],14,j==i?Blue:TextColor,j==i));nav.Children.Add(b);}

@@ -99,58 +99,5 @@ var ops=Row();var w=Dialog(old==null?"添加仓库":"编辑仓库",list,ops);
  SystemTasks.Check(c);E.C=c;Save();w.Close();},true));w.ShowDialog();
  }
  void Theme(){
- SyncTheme(C.EffectiveDark);Layout();Page(3);}
- void Settings(){
- subtitle.Text="修改后请保存，系统任务会随设置同步";
- var root=Input(C.Root);root.ToolTip=C.Base;
- var daily=Check("每日定时检查",C.Daily);var startup=Check("登录后启动",C.Startup);var hide=Check("启动到托盘",C.Hidden);var catchup=Check("错过后补执行",C.CatchUp);
- var auto=Check("检查时自动下载",C.Auto);var notify=Check("完成后通知",C.Notify);var dark=Combo(C.FollowSystem?2:C.Dark?1:0,"浅色","深色","跟随系统");
- var times=Input(C.Times);var modes=new[]{3,1,4,0,2};var layout=Combo(Array.IndexOf(modes,C.Layout),"平台 / 软件名（推荐）","软件名 / 平台","平台（集中存放）","软件名（旧版）","软件名 / 版本 / 平台（旧版）");var rename=Check("统一重命名",C.Rename);
- var keep=Input(C.Keep+"");var parallel=Input(C.Parallel+"");var limit=Input(C.Limit+"");var retry=Input(C.Retry+"");var timeout=Input(C.Timeout+"");
- var proxy=Input(C.Proxy);var token=new PasswordBox{Margin=new(3),MinHeight=34};var clear=Check("移除已保存的 Token",false);
- var update=Input(C.UpdateRepo);var key=Input(C.PublicKey,4);
- var space=T("",13,Muted);var enginePanel=EngineSettings(out var readEngine);
- Config Read(){
- var c=Clone(C);c.Root=root.Text.Trim();c.Daily=daily.IsChecked==true;c.Startup=startup.IsChecked==true;c.Hidden=hide.IsChecked==true;c.CatchUp=catchup.IsChecked==true;c.Auto=auto.IsChecked==true;c.Notify=notify.IsChecked==true;c.FollowSystem=dark.SelectedIndex==2;if(!c.FollowSystem)c.Dark=dark.SelectedIndex==1;
- c.Times=times.Text.Trim();c.Layout=modes[layout.SelectedIndex];c.Rename=rename.IsChecked==true;c.Keep=int.Parse(keep.Text);c.Parallel=int.Parse(parallel.Text);c.Limit=int.Parse(limit.Text);c.Retry=int.Parse(retry.Text);c.Timeout=int.Parse(timeout.Text);c.Proxy=proxy.Text.Trim();c.UpdateRepo=update.Text.Trim();c.PublicKey=key.Text.Trim();readEngine(c);SystemTasks.Check(c);return c;}
- actions.Children.Add(B("导入配置",Import));actions.Children.Add(B("导出配置",()=>{var d=new Microsoft.Win32.SaveFileDialog{FileName="ReleaseDesk.json",Filter="配置|*.json"};if(d.ShowDialog()==true){var c=Read();c.PublicKey=c.UpdateRepo="";File.WriteAllText(d.FileName,Serialize(c));}}));
- actions.Children.Add(Btn("保存设置",async()=>{
- if(!CanEdit())return;var c=Read();
- if((C.Layout!=c.Layout||C.Base!=c.Base)&&E.Files.Count>0){
- if(!await ReviewLayout(c))return;
- }
- Directory.CreateDirectory(c.Base);
- if(clear.IsChecked==true)E.Token="";else if(token.Password!="")E.Token=token.Password.Trim();
- E.C=c;E.Db.Save("config",c);E.Db.Save("registered",false);
- try{SystemTasks.Register(c);E.Db.Save("registered",true);MessageBox.Show("设置已保存，系统任务已同步。");}
- catch(Exception ex){MessageBox.Show("配置已保存，但系统任务同步失败。请检查任务计划程序服务与用户权限。\n"+ex.Message);}
- Theme();},true));
- if(E.TokenUnavailable)body.Children.Add(Box(T("原电脑的 Token 无法解密。当前使用匿名访问，请恢复加密迁移包或重新输入 Token。",14,Blue)));
- body.Children.Add(Box(Stack(Split(T("备份与迁移",17,TextColor,true),Row(B("创建迁移包",()=>PortableDialog(false),true),B("从迁移包恢复",()=>PortableDialog(true)))),T("迁移包包含已保存的设置、仓库、下载记录与日志，可选安装包和加密 Token。上方 JSON 导入导出仅用于配置。",13,Muted))));
- var resolvedRoot=T("",12,Blue);void PreviewRoot(){try{resolvedRoot.Text="实际目录    "+(string.IsNullOrWhiteSpace(root.Text)?Path.Combine(Home,"Downloads"):DevicePaths.Here().Resolve(root.Text));}catch(Exception ex){resolvedRoot.Text=ex.Message;}}
- root.TextChanged+=(_,_)=>PreviewRoot();PreviewRoot();
- body.Children.Add(Box(Stack(T("下载与存储",17,TextColor,true),T("根目录留空时使用程序旁的 Downloads 文件夹。",13,Muted),
- Split(root,B("浏览…",()=>{var d=new Microsoft.Win32.OpenFolderDialog();if(d.ShowDialog()==true)root.Text=d.FolderName;})),Row(B("随程序移动",()=>root.Text=@".\Downloads"),B("系统下载目录",()=>root.Text="%DOWNLOADS%")),resolvedRoot,T(@"支持 .\相对目录、%APPDIR%、%DOWNLOADS%、%USERPROFILE%、%DOCUMENTS% 和 %DESKTOP%。",12,Muted),
- T(@"独立目录及明确设置为不分平台的仓库保留原规则。迁移按钮只保存根目录与目录结构。",12,Muted),
- Row(Btn("预览并迁移安装包",async()=>{
- if(!CanEdit())return;
- var target=Clone(C);target.Root=root.Text.Trim();target.Layout=modes[layout.SelectedIndex];SystemTasks.Check(target);
- await ReviewLayout(target);
- },true),Field("目录结构",layout,240)),Row(Field("保留版本数 · 0 为全部",keep,170),rename),
- Row(Btn("清理重复文件",()=>LocalTools(true)),Btn("统计目录占用",async()=>{var path=Read().Base;space.Text="正在统计…";space.Text=await Task.Run(()=>Size(new DirectoryInfo(path).EnumerateFiles("*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}).Sum(f=>f.Length)));}),space))));
- body.Children.Add(Box(Stack(T("计划与外观",17,TextColor,true),Field("每日时间  ·  例如 08:00, 18:30",times),Row(daily,catchup,startup,hide),Row(auto,notify,Field("颜色模式",dark,175)),T("关闭窗口会最小化到托盘。退出请使用托盘菜单。",12,Muted))));
- body.Children.Add(enginePanel);
- body.Children.Add(Box(Stack(T("下载与网络",17,TextColor,true),Row(Field("并发数 1–16",parallel,132),Field("单任务 KB/s · 0 不限",limit,170),Field("重试 0–20",retry,120),Field("超时秒数 5–3600",timeout,158)),
- Field("代理 · 留空跟随系统，direct 直连，或输入 HTTP / HTTPS / SOCKS5 地址",proxy),
- Field("GitHub Token · 仅供 API 查询，留空不修改，使用 Windows 当前用户加密",token),
- Row(clear,Btn("刷新 API 额度",async()=>{await E.RefreshQuota();Tick();MessageBox.Show(E.QuotaText);}),Btn("测试网络",async()=>{using var c=E.Client(Read());await E.RefreshQuota(Read());Tick();using var web=await c.GetAsync("https://github.com",HttpCompletionOption.ResponseHeadersRead);web.EnsureSuccessStatusCode();MessageBox.Show("GitHub 和 API 连接正常");})))));
- body.Children.Add(Box(Stack(T("ReleaseDesk  "+Official.Label,17,TextColor,true),T("新配置默认使用 sadinrain/ReleaseDesk。清空仓库可关闭自身更新。只使用可信的仓库与公钥。每日任务会检查并在退出时更新。配置导出不含 Token 和应用更新来源。",13,Muted),B("使用官方更新源",()=>{update.Text=Official.Repo;key.Text=Official.PublicKey;}),Field("应用更新仓库  ·  owner/repo",update),Field("RSA 公钥  ·  PEM 格式",key),Btn("使用已保存的配置检查应用更新",async()=>MessageBox.Show(await Upgrade())))));
- }
- void Import(){
- if(!CanEdit())return;
- var d=new Microsoft.Win32.OpenFileDialog{Filter="配置|*.json"};if(d.ShowDialog()!=true)return;
- var c=JsonSerializer.Deserialize<Config>(File.ReadAllText(d.FileName));c.UpdateRepo=C.UpdateRepo;c.PublicKey=C.PublicKey;SystemTasks.Check(c);
- if(MessageBox.Show($"替换现有配置和仓库列表？共 {c.Repos.Count} 个仓库。\n下载目录：{c.Base}\n请在导入后保存设置以同步系统任务。","导入配置",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
- E.C=c;E.Db.Save("config",c);E.Db.Save("registered",false);Theme();
- }
+ preferences=null;SyncTheme(C.EffectiveDark);Layout();Page(3);}
 }

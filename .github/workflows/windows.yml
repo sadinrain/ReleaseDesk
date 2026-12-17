@@ -37,7 +37,7 @@ jobs:
           foreach ($file in 'COPYING','Source.zip','aria2c.exe') {
             if (!(Test-Path "$app/Engines/aria2/$file")) { throw "Missing $file" }
           }
-          foreach ($test in '--test-engines','--test-api','--test-portable','--test-locations','--test-index') {
+          foreach ($test in '--test-engines','--test-api','--test-portable','--test-locations','--test-index','--test-settings') {
             $p = Start-Process -FilePath "$app/ReleaseDesk.exe" -ArgumentList $test -Wait -PassThru -WindowStyle Hidden
             if ($p.ExitCode -ne 0 -or (Get-Content "$app/test.txt" -First 1) -ne 'OK') {
               Get-Content "$app/test.txt"

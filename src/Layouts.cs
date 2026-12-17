@@ -32,7 +32,7 @@ partial class Engine {
  }
  return plan;
  }
- internal async Task<string> ApplyLayout(Config target,List<LayoutMove> plan){
+ internal async Task<string> ApplyLayout(Config target,List<LayoutMove> plan,Dictionary<string,object> changes=null){
  var previousRoot=C.Base;var updated=new List<Entry>(Files);
  var created=new List<string>();var dirs=new HashSet<string>(Paths);
  var locks=new Dictionary<string,FileStream>(Paths);
@@ -54,7 +54,8 @@ partial class Engine {
  if(!Paths.Equals(await Hash(m.Target),f.Hash))throw new IOException("目标校验失败\n"+m.Target);
  updated[Files.IndexOf(f)]=f with {Path=m.Target,External=f.External||m.Reuse};
  }
- Db.CommitMove(target,updated);C=target;Files=updated;
+ if(changes==null)Db.CommitMove(target,updated);else{changes["files"]=updated;Db.Batch(changes);}
+ C=target;Files=updated;
  }catch(Exception ex){
  foreach(var stream in locks.Values)stream.Dispose();
  var left=new List<string>();
@@ -85,7 +86,7 @@ partial class Engine {
  }
 }
 partial class Desk {
- async Task<bool> ReviewLayout(Config target){
+ async Task<bool> ReviewLayout(Config target,Dictionary<string,object> changes=null){
  if(!CanEdit())return false;
  E.Busy=true;
  try{
@@ -95,11 +96,11 @@ partial class Desk {
  var w=new Window{Title="目录迁移预览",Owner=this,Width=760,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background};
  w.Content=new Border{Padding=new Thickness(20),Child=Stack(T($"将更新 {plan.Count} 条记录，复用 {plan.Count(x=>x.Reuse)} 个同内容文件。",17,TextColor,true),
  T("仅整理当前规则目录中已登记且校验通过的安装包，含扫描识别的文件。独立目录保持原规则。",13,Muted),
- preview,T("确认后保存目录设置，校验目标文件，再清理原件和空目录。取消不会更改文件。",13,Muted),
+ preview,T(changes==null?"只保存目录设置。校验目标后清理原件和空目录，取消不会更改文件。":"确认后保存全部设置并迁移文件。取消不会更改文件或设置。",13,Muted),
  Row(B("取消",()=>w.DialogResult=false),B("确认迁移并保存",()=>w.DialogResult=true,true)))};
  if(w.ShowDialog()!=true)return false;
  Directory.CreateDirectory(target.Base);
- var result=await E.ApplyLayout(target,plan);
+ var result=await E.ApplyLayout(target,plan,changes);
  MessageBox.Show(this,result,"目录迁移完成");return true;
  }finally{E.Busy=false;}
  }
