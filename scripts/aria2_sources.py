@@ -11,3 +11,9 @@ archives = [
  ('https://libssh2.org/download/libssh2-1.11.0.tar.bz2','e56d81f01f090d3c6eaf5f56c645610fd1a90d92819541d0079ae363d1eed11e')
 ]
 engine_sha256 = 'be2099c214f63a3cb4954b09a0becd6e2e34660b886d4c898d260febfe9d70c2'
+
+# A previously distributed copy of the same sources. Never take executables from it.
+source_backup = (
+    'https://github.com/sadinrain/ReleaseDesk/releases/download/v1.4.0/ReleaseDesk-1.4.0-win-x64.zip',
+    'af62949942670f5e69b746409164084bcc648f05dbe28d04265a62e807201017',
+)

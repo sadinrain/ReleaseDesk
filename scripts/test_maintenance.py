@@ -1,14 +1,82 @@
 """Offline tests. No GitHub writes, credentials or live application data."""
 import contextlib
+import hashlib
 import io
 import sqlite3
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+import aria2_fetch as fetch
 import maintain
 import portable as p
+
+
+def archive(entries):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, 'w') as bundle:
+        for name, content in entries.items():
+            bundle.writestr(name, content)
+    return data.getvalue()
+
+
+def pin(name, data):
+    return 'https://example.invalid/' + name, hashlib.sha256(data).hexdigest()
+
+
+class AriaFetchTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = Path(tmp.name)
+        self.binary = pin('bin.zip', b'official')
+        (self.cache / 'bin.zip').write_bytes(b'official')
+        self.sources = [pin('a.tar', b'a'), pin('b.tar', b'b')]
+        self.enterContext(patch.object(fetch.time, 'sleep'))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+
+    def test_outage_uses_one_backup_then_offline_cache(self):
+        (self.cache / 'a.tar').write_bytes(b'broken')
+        data = archive({'prior/Engines/aria2/Source.zip': archive({'a.tar': b'a', 'b.tar': b'b'})})
+        backup = pin('prior.zip', data)
+        def offline(url, timeout):
+            if url == backup[0]:
+                return io.BytesIO(data)
+            raise TimeoutError()
+        with patch.object(fetch, 'source_backup', backup), patch.object(fetch, 'urlopen', side_effect=offline) as get:
+            paths = fetch.fetch_archives(self.cache, [self.binary, *self.sources])
+            self.assertEqual([p.read_bytes() for p in paths], [b'official', b'a', b'b'])
+            self.assertEqual(get.call_count, 3)
+            get.reset_mock()
+            self.assertEqual(fetch.fetch_archives(self.cache, [self.binary, *self.sources]), paths)
+            get.assert_not_called()
+
+    def test_reject_modified_pack_and_wrong_nested_source(self):
+        for outer_tamper in (True, False):
+            content = b'a' if outer_tamper else b'wrong'
+            data = archive({'prior/Engines/aria2/Source.zip': archive({'a.tar': content})})
+            backup = pin('prior.zip', b'other' if outer_tamper else data)
+            with self.subTest(outer_tamper=outer_tamper), patch.object(fetch, 'source_backup', backup), \
+                    patch.object(fetch, 'urlopen', side_effect=[TimeoutError(), io.BytesIO(data),
+                                                               TimeoutError(), TimeoutError()]):
+                with self.assertRaisesRegex(RuntimeError, 'a.tar'):
+                    fetch.fetch_archives(self.cache, [self.binary, self.sources[0]])
+                self.assertEqual(list(self.cache.iterdir()), [self.cache / 'bin.zip'])
+
+    def test_binary_retries_only_official_source(self):
+        (self.cache / 'bin.zip').write_bytes(b'partial')
+        with patch.object(fetch, 'urlopen', side_effect=[io.BytesIO(b'bad'), TimeoutError(),
+                                                       io.BytesIO(b'official')]) as get:
+            paths = fetch.fetch_archives(self.cache, [self.binary])
+            self.assertEqual(paths[0].read_bytes(), b'official')
+            self.assertEqual([call.args[0] for call in get.call_args_list], [self.binary[0]] * 3)
+
+    def test_backup_unavailable_retries_upstream(self):
+        with patch.object(fetch, 'urlopen', side_effect=[TimeoutError(), TimeoutError(), io.BytesIO(b'a')]):
+            paths = fetch.fetch_archives(self.cache, [self.binary, self.sources[0]])
+            self.assertEqual(paths[1].read_bytes(), b'a')
 
 
 class MaintenanceTests(unittest.TestCase):

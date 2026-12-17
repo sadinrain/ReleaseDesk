@@ -21,9 +21,13 @@ VERSION = ET.parse(ROOT / 'src/ReleaseDesk.csproj').findtext('PropertyGroup/Vers
 SUITES = ('engines', 'api', 'portable', 'locations', 'index', 'settings', 'workspace')
 
 
-def run(*args, timeout=600, env=None):
+def run(*args, timeout=600, env=None, log_prefix=None):
     result = subprocess.run(args, cwd=ROOT, timeout=timeout, env=env, stdin=subprocess.DEVNULL,
                             capture_output=True, encoding='utf-8', errors='replace')
+    if log_prefix:
+        for line in result.stdout.splitlines():
+            if line.startswith(log_prefix):
+                print(line, flush=True)
     if result.returncode:
         tail = '\n'.join((result.stdout + '\n' + result.stderr).splitlines()[-10:])
         raise RuntimeError(f'{Path(args[0]).name} 退出码 {result.returncode}\n{tail}')
@@ -50,7 +54,7 @@ def package():
     setup_sdk()
     print(f'构建便携包 v{VERSION}', flush=True)
     run('pwsh', '-NoProfile', '-NonInteractive', '-File', str(SCRIPTS / 'package.ps1'),
-        '-Tag', 'v' + VERSION, '-Dotnet', shutil.which('dotnet'), '-Local')
+        '-Tag', 'v' + VERSION, '-Dotnet', shutil.which('dotnet'), '-Local', log_prefix='aria2:')
     return ROOT / 'dist' / 'local'
 
 
