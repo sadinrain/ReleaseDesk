@@ -121,7 +121,7 @@ partial class Desk {
   var l=await ResolveRelease(r);
   var file=Installers(l).FirstOrDefault(p=>Key(l,p.File)==log.AssetKey);
   if(file==null){MessageBox.Show(this,"原安装包已不在当前发布中，请重新选择版本与文件。");await Details(r);return;}
-  await Submit(new[]{new Job{R=r,L=l,P=file}});
+  await Submit(new[]{new Job{R=r,L=l,P=file,Automatic=Match(r,l).Any(p=>p.File.id==file.File.id)}});
  }
  static string CsvCell(string value){
   value??="";

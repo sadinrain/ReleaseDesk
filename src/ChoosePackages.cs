@@ -22,7 +22,7 @@ partial class Desk {
      bool busy=E.InQueue(r,l,p);
      bool exists=!busy&&await E.Current(r,l,p,inspectOnly:detail);
      if(!detail&&(exists||busy))continue;
-     choices.Add((new(){R=r,L=l,P=p,Automatic=!detail},preferred&&!busy&&!exists,exists,busy));
+     choices.Add((new(){R=r,L=l,P=p,Automatic=preferred},preferred&&!busy&&!exists,exists,busy));
     }
     if(!detail&&matches.Count>0&&!choices.Any(c=>c.job.R==r)&&!E.Jobs.Any(j=>!j.Done&&j.R.Id==r.Id))
      E.State[r.Id]="已是最新";
@@ -86,7 +86,7 @@ partial class Desk {
   var retry=new List<Job>();
   foreach(var item in failed.ToArray()){
    var r=C.Repos.FirstOrDefault(x=>x.Id==item.R.Id)??throw new Exception("仓库已移除，无法重新下载。");
-   retry.Add(new(){R=r,L=item.L,P=item.P,Force=force});
+   retry.Add(new(){R=r,L=item.L,P=item.P,Force=force,Automatic=item.Automatic});
   }
   if(force&&MessageBox.Show(this,"重新下载这个安装包？相同内容不会保留两份。","重新下载",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
   await Submit(retry);

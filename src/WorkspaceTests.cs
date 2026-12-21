@@ -118,7 +118,15 @@ partial class Desk {
   Job Create(Asset asset)=>new(){R=repo,L=release,P=new(asset==apk?"Android":"Windows",asset)};
   int transfers=0;
   E.TestTransfer=(a,tmp,j)=>{transfers++;return E.DownloadPackage(a,tmp,j,true);};
-  var one=Create(apk);var two=Create(exe);
+  C.Keep=1;
+  var oldFiles=new[]{apk,exe}.Select(asset=>{
+   var old=Create(asset);old.L=release with {id=41,tag_name="v1.2.2"};
+   var path=Path.Combine(C.PackageDir(repo,old.L.tag_name,old.P.Platform),"old-"+asset.name);
+   Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllText(path,"old package");
+   var entry=new Entry(repo.Id,old.P.Platform,old.L.tag_name,old.AssetKey,path,Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
+   E.Files.Add(entry);return path;
+  }).ToArray();
+  var one=Create(apk);var two=Create(exe);one.Automatic=two.Automatic=true;
   Page(1);var owner=E.Enqueue(new[]{one});
   await E.Enqueue(new[]{two,Create(apk)});Verify(E.Jobs.Count==2&&two.Phase=="等待中","Append while running, suppress duplicate task");
   for(int i=0;i<200&&one.Progress<2;i++)await Task.Delay(25);
@@ -128,11 +136,11 @@ partial class Desk {
   Verify(one.Phase=="已暂停"&&two.Progress>0,"Pause releases concurrency slot");
   E.Control(new[]{two},null);E.Control(new[]{one},false);
   await owner.WaitAsync(TimeSpan.FromSeconds(30));
-  Verify(one.Success&&two.Phase=="已取消"&&E.Files.Count==1&&E.State[repo.Id]!="下载成功","Cancel one platform, resume other");
+  Verify(one.Success&&two.Phase=="已取消"&&E.Files.Count==3&&oldFiles.All(File.Exists)&&E.State[repo.Id]!="下载成功","Cancel one platform, resume other");
   Click((Button)actions.Children[2]);Verify(E.Session.Count()==1&&!E.Session.Contains(one),"Clear completed only");
   int before=transfers;
   await RetryJobs(new[]{two});
-  Verify(transfers==before+1&&E.Files.Count==2&&E.State[repo.Id]=="下载成功","Retry only the selected platform");
+  Verify(transfers==before+1&&E.Files.Count==2&&oldFiles.All(path=>!File.Exists(path))&&E.State[repo.Id]=="下载成功","Retry only the selected platform");
   before=transfers;
   await E.Run(new[]{repo},true,manual:release);
   await E.Run(new[]{repo},true,manual:release);

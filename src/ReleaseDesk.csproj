@@ -4,7 +4,7 @@
 <UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms>
 <RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained>
 <PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-<EnableCompressionInSingleFile>true</EnableCompressionInSingleFile><ApplicationIcon>ReleaseDesk.ico</ApplicationIcon><Version>1.4.1</Version>
+<EnableCompressionInSingleFile>true</EnableCompressionInSingleFile><ApplicationIcon>ReleaseDesk.ico</ApplicationIcon><Version>1.4.2</Version>
 <DebugType>none</DebugType><NuGetAudit>false</NuGetAudit>
 </PropertyGroup>
 <ItemGroup><EmbeddedResource Include="UpdatePublicKey.txt" LogicalName="ReleaseDesk.UpdatePublicKey"/><Resource Include="Logo.png"/><Resource Include="ReleaseDesk.ico"/>

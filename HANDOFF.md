@@ -1,7 +1,8 @@
 # ReleaseDesk 交接速览
 
-**快照日期为 2026-12-18**。实际版本和改动以 `python scripts/maintain.py status` 及本次用户任务为准。
+**快照日期为 2026-12-21**。实际版本和改动以 `python scripts/maintain.py status` 及本次用户任务为准。
 
+- v1.4.2 下载后清理修复：当前发布的匹配安装包从详情页、任务重试或更新记录重试下载时保留清理资格；所有匹配文件完成 SHA-256 核验后按平台执行保留版本数策略，兼顾前一轮已完成的平台。外部文件、共享路径及内容已修改的文件仍受保护。隔离回归测试 `workspace locations` 已通过，发布前完成回归测试，正式发布与本机升级状态以维护脚本核验为准。
 - [v1.4.1](https://github.com/sadinrain/ReleaseDesk/releases/tag/v1.4.1) 为主题修复版。发布状态以 GitHub Releases 为准，正式资产可用 `python scripts/maintain.py verify v1.4.1` 离线核验。
 - 切换时仅替换主题资源，保留 Windows 原生标题栏。隔离窗口实测浅→深→浅，标题和底色正常，未升级本机程序。新增回归检查在修复前失败，修复后通过 `python scripts/maintain.py test api settings workspace`。
 - 云端构建加入 aria2 归档缓存。上游超时时，从已核验的 v1.4.0 绿色包恢复缺失源码。排查时在构建日志搜索 `aria2:`，详见[依赖下载说明](RELEASE.md#aria2-依赖下载)。
