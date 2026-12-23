@@ -87,6 +87,53 @@ partial class Desk {
 
 
 partial class Desk {
+ async Task TestHistoricalRetention(Repo repo,Release release,Entry old,Action<bool,string> verify){
+  var original=E.Files.ToList();
+  var name=Path.GetFileName(old.Path);
+  var legacy=new Log(Engine.Stamp(),repo.Name,$"v1 · {name} · 下载成功",$"https://github.com/{repo.Id}/releases/tag/v1");
+  verify((await E.ReviewableFiles()).Count==0,"Scanned files alone are never candidates");
+  E.Logs.Insert(0,legacy with {Url="https://github.com/other/repo/releases/tag/v1"});
+  verify(!E.HistoricalDownload(old),"Reject unrelated legacy history");
+  var completed=new Log(Engine.Stamp(),repo.Name,"","", "下载",repo.Id,"下载完成",old.Platform,old.Tag,name,old.Key,Location:old.Path);
+  E.Logs.Insert(0,completed with {Event="复用已有文件"});
+  verify(!E.HistoricalDownload(old),"Reuse is not a download");
+  E.Logs.Insert(0,completed);
+  verify(E.HistoricalDownload(old)&&!E.HistoricalDownload(old with {Path=old.Path+".apk"}),"Structured history requires matching location");
+  E.Logs.Remove(completed);
+  E.Logs.Insert(0,legacy);
+  var candidates=await E.ReviewableFiles();
+  verify(candidates.SequenceEqual(new[]{old}),"Legacy success and matching GitHub digest allow manual review");
+  await E.Clean(repo,"v2",new[]{"Android"});
+  verify(File.Exists(old.Path)&&E.Logs.First().Message.Contains("待确认"),"Matching external copy still requires confirmation");
+  E.Files.Add(old with {Repo="other/repo"});
+  verify((await E.ReviewableFiles()).Count==0,"Shared path excluded");
+  E.Files.RemoveAt(E.Files.Count-1);
+  var bytes=File.ReadAllBytes(old.Path);
+  File.AppendAllText(old.Path,"changed");
+  try{await E.ManageHistory(candidates);throw new Exception("Changed sample accepted");}catch(IOException){}
+  verify(E.Files.Single().External&&File.Exists(old.Path),"Changed after preview stays external");
+  File.WriteAllBytes(old.Path,bytes);
+  var latest=release with {id=2,tag_name="v2",assets=new[]{release.assets[0] with {id=2,name="demo-v2.apk"}}};
+  var path=Path.Combine(repo.Custom,"demo-v2.apk");
+  File.WriteAllText(path,"verified new package");
+  var digest=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+  var asset=latest.assets[0] with {size=new FileInfo(path).Length,digest="sha256:"+digest};
+  latest=latest with {assets=new[]{asset}};
+  E.Files.Add(new(repo.Id,old.Platform,"v2",Key(latest,asset),path,digest));
+  var untouched=Path.Combine(repo.Custom,"unselected.apk");
+  File.WriteAllBytes(untouched,bytes);
+  E.Files.Add(old with {Path=untouched,Tag="v0",External=false});
+  E.TestRequest=(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(Serialize(latest))});
+  await E.Fetch(repo,fresh:true);
+  E.TestRequest=null;
+  E.Releases[repo.Id]=latest;
+  await E.ManageHistory(candidates);
+  verify(!File.Exists(old.Path)&&File.Exists(path)&&File.Exists(untouched)&&E.Logs.First().Event=="已清理旧版本",
+   "Apply retention only to explicitly selected historical package");
+  verify(!E.Db.Read("files",new List<Entry>()).Any(f=>f.Path==old.Path),"Cleanup persisted");
+  File.Delete(path);File.Delete(untouched);File.WriteAllBytes(old.Path,bytes);
+  E.Files=original;E.Db.Save("files",original);
+ }
  public async Task TestIndex(){
  var report=Path.Combine(AppContext.BaseDirectory,"index-tests.txt");
  File.WriteAllText(report,"");
@@ -103,6 +150,7 @@ partial class Desk {
  CheckCase(E.Jobs.Count==0&&E.Files.Single().Path==first,"Fresh DB: skipped without downloading, preferred original");
  CheckCase(E.Db.Read("files",new List<Entry>()).Single().External,"Recovered file protected");
  await E.Clean(r,"v2",new[]{"Android"});CheckCase(File.Exists(first),"Auto-retention preserved scanned file");
+ await TestHistoricalRetention(r,l,E.Files.Single(),CheckCase);
  C.Rename=true;
  await E.Run(C.Repos,true,false,l);
  CheckCase(E.Jobs.Count==0&&E.Files.Count==1,"Rename setting does not cause duplicates");

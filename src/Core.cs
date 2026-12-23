@@ -175,21 +175,6 @@ partial class Engine {
  await Drain(queue);
  }finally{try{await CloseAria();}finally{Busy=false;Db.Save("state",State);Refresh();}}
  }
- internal async Task Clean(Repo source,string currentTag,IEnumerable<string> platforms){
- if(C.Keep==0)return; string repo=source.Id;
- foreach(var p in platforms){
- var list=Files.Where(f=>f.Repo==repo&&f.Platform==p&&C.Owns(source,f)).Reverse().ToList();
- var old=list.Select(x=>x.Tag).Prepend(currentTag).Distinct().Skip(C.Keep).ToHashSet();
- foreach(var x in list.Where(x=>old.Contains(x.Tag))){
- try{
- if(x.External||Files.Any(y=>y!=x&&Paths.Equals(y.Path,x.Path)))continue; if(File.Exists(x.Path)){
- if(await Hash(x.Path)!=x.Hash)continue;
- File.Delete(x.Path);}
- Files.Remove(x);
- }catch(Exception e){Log(repo,"清理失败 · "+e.Message);}
- }}
- Db.Save("files",Files);
- }
  public async Task StreamFile(Asset a,string tmp,Job j,bool loopbackTest=false){
  var ct=j.Stop.Token;
  if(!Uri.TryCreate(a.browser_download_url,UriKind.Absolute,out var u)||!(u.Scheme=="https"&&u.Host=="github.com"||loopbackTest&&u.IsLoopback&&u.Scheme=="http"))throw new Exception("资源地址无效");

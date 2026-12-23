@@ -5,6 +5,7 @@ partial class Desk {
  void LibraryTools(){
   var more=Options("更多操作",m=>{
    Command(m,"批量导入",Batch);Option(m,"扫描本地文件",()=>LocalTools(false));
+   Option(m,"管理历史安装包",ReviewHistoryFiles);
    Command(m,"查看独立目录",CustomFolders);
   });
   more.Background=Paper;more.BorderBrush=ButtonEdge;more.BorderThickness=new(1);more.Margin=new(4,0,0,0);more.MinHeight=35;more.Width=35;

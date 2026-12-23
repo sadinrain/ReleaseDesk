@@ -137,10 +137,12 @@ partial class Desk {
   E.Control(new[]{two},null);E.Control(new[]{one},false);
   await owner.WaitAsync(TimeSpan.FromSeconds(30));
   Verify(one.Success&&two.Phase=="已取消"&&E.Files.Count==3&&oldFiles.All(File.Exists)&&E.State[repo.Id]!="下载成功","Cancel one platform, resume other");
+  Verify(E.Logs.Any(l=>l.RepoId==repo.Id&&l.Event=="跳过旧版本清理"&&l.Message=="下载未全部成功"),"Incomplete download logged");
   Click((Button)actions.Children[2]);Verify(E.Session.Count()==1&&!E.Session.Contains(one),"Clear completed only");
   int before=transfers;
   await RetryJobs(new[]{two});
   Verify(transfers==before+1&&E.Files.Count==2&&oldFiles.All(path=>!File.Exists(path))&&E.State[repo.Id]=="下载成功","Retry only the selected platform");
+  Verify(E.Logs.Count(l=>l.RepoId==repo.Id&&l.Event=="已清理旧版本")==2,"Both platform cleanups logged");
   before=transfers;
   await E.Run(new[]{repo},true,manual:release);
   await E.Run(new[]{repo},true,manual:release);

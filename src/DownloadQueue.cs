@@ -114,15 +114,18 @@ partial class Engine {
   }finally{Accepting=false;}
   foreach(var group in started.GroupBy(j=>j.R.Id)){
    var first=group.First();
-   if(C.Keep==0||!group.Any(j=>j.Automatic)||!group.All(j=>j.Success)||group.Select(j=>j.L.id).Distinct().Count()!=1)continue;
-   if(Releases.TryGetValue(group.Key,out var latest)&&latest.id!=first.L.id)continue;
+   if(C.Keep==0||!group.Any(j=>j.Automatic))continue;
+   if(!group.All(j=>j.Success)){
+    RetentionLog(first.R,"跳过旧版本清理","下载未全部成功");
+    continue;
+   }
+   if(group.Any(j=>j.L.id!=first.L.id)||Releases.TryGetValue(group.Key,out var latest)&&latest.id!=first.L.id){
+    RetentionLog(first.R,"跳过旧版本清理","下载任务与当前发布版本不一致");
+    continue;
+   }
    try{
-    var picks=Match(first.R,first.L);
-    // Recheck every preferred package, including platforms completed before a retry.
-    bool complete=picks.Count>0;
-    foreach(var p in picks)if(!await Current(first.R,first.L,p,inspectOnly:true)){complete=false;break;}
-    if(complete)await Clean(first.R,first.L.tag_name,picks.Select(p=>p.Platform).Distinct());
-   }catch(Exception ex){Log(first.R.Name,"下载后清理失败 · "+ex.Message);}
+    await CleanRelease(first.R,first.L);
+   }catch(Exception ex){Log(first.R.Name,"下载后清理失败 · "+ex.Message,"","文件管理",first.R,"清理失败",true);}
   }
   foreach(var id in State.Where(x=>x.Value=="等待下载").Select(x=>x.Key).ToArray())
    State[id]="未全部完成";
